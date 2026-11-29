@@ -1,6 +1,6 @@
 {
   "ModuleId": "8322e16d-c38b-42f0-8d35-68f27227b442",
-  "Version": "0.4.1",
+  "Version": "0.5.0-beta.1",
   "AuthorName": "UnifiedPicoModule contributors",
   "ModuleName": "Unified PICO Face Tracking",
   "ModuleDescription": "PICO eye and face tracking for VRCFaceTracking, receiving data from PicoFacialBridge, PICO Connect, Streaming Assistant, or PicoFacialDataDaemon. Gaze comes from the EyeLook expression model and eyelids from 1 - EyeBlink; native eye packets supply a measured pupil diameter. Supports independent per-eye eye expressions and configurable expression processing.",

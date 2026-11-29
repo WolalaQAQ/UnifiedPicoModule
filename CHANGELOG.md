@@ -2,30 +2,23 @@
 
 English | [简体中文](CHANGELOG_zh.md)
 
-## [Unreleased] - 2026-11-20
+## [0.5.0-beta.1] - 2026-11-29
+
+This is the paired VRCFaceTracking pre-release for **`PicoET-Enhance v2.9.0-beta.1`** whole-mouth and tongue tracking (it does not replace the stable `v0.4.1` release).
 
 ### Features
-- Simplify the VRCFT module to a pure output sink for `MFR1` whole-mouth packets (`PicoET` PC Studio now owns `Hybrid` / `ModelOnly` channel routing and merges `PSL1` native scalars with model predictions before sending `MFR1`).
-- Automatically yield `BridgeSplit` face demand (`PXR_SUB` mask 3 → 1 when eyes are active) without resetting live eye state whenever an `MFR1` stream takes over the mouth, and seamlessly restore direct Bridge face tracking (`mask=3`) on release or expiry.
-- Accept PC-local TJR1 tongue results on loopback UDP45682, configurable through `Tongue.Enabled` / `Tongue.Port`.
-- Add production receiver, SDK ownership, lifecycle and actual Python encoder interoperability tests.
-- Accept optional 80-byte TJR2 results with Up/Down/Roll for the PC app's MouthLink models, retaining the exact TJR1 format and common freshness rules.
-- Accept 256-byte MFR1 end-to-end whole-mouth results with 50 ordered fields, per-field validity and source identity.
-
-### Fixes
-- Preserve Bridge native mouth tracking when `MFR1` carries only a subset of channels (such as a 6-channel tongue-only personal model or during a headset `PSL1` dropout): `MouthSdkAdapter` now writes only `valid_mask`-set channels instead of clearing all 50 mouth targets, and `BridgeSplit` face demand (`PXR_SUB` mask 3 → 1) yields only when `MFR1` covers all 33 native mouth channels (including aggregate/split equivalence). Channels explicitly set to `off` in PC Studio remain zeroed via `valid_mask=1, value=0.0`.
-- Carry the validated Steam VRCFT 6 pupil write-boundary fix into this development branch: use the unavailable sentinel when there is no measurement, while retaining real millimeters and the VRCFT 5 configured estimate.
+- **PC-side whole-mouth & tongue reception (`MFR1`)**: Receives 50-channel whole-mouth and tongue tracking outputs (including tongue out, left, right, up, down, roll, and finer lip/cheek blendshapes) from `PicoET PC Studio` over local UDP (`127.0.0.1:45682`, configurable via `Tongue.Enabled` and `Tongue.Port`). Also retains support for `TJR1` / `TJR2` tongue-only packets.
+- **Seamless handover with native Bridge tracking**: When `PicoET PC Studio` actively sends full whole-mouth data, the module automatically pauses `PicoFacialBridge` face demand while keeping 90 Hz eye tracking uninterrupted; as soon as PC Studio stops or times out, native Bridge face tracking resumes automatically.
+- **Partial-channel safety**: If `MFR1` only supplies a subset of channels (for example, tongue-only channels or during a headset stock-label dropout), only the active channels are overwritten and native Bridge jaw/lip tracking stays intact.
+- **VRCFT 5.4.5 & Steam VRCFT 6.0 compatible**: Includes the validated VRCFT 6 pupil write-boundary fix from `v0.4.1` in a single DLL.
 
 ### Design Rationale
-- Keep channel-routing decisions and live UI toggles in `PicoET` PC Studio instead of static module JSON so users can switch native/model routing live without restarting VRCFT, while direct `Bridge → UnifiedPicoModule` users continue unmodified with zero configuration changes.
-- Move video, inference and personalization to the paired PicoET PC app. Keep mouth ownership in VRCFT and SDK writes in the module's existing Write boundary.
-- Make fresh absent authoritative; invalid/stop/expiry for TJR restore the current native Out and clear Left/Right; MFR release/expiry clears extended targets and returns native mouth slots cleanly to direct Bridge tracking. Source age, sensor time and sequence prevent old images from renewing output.
-- MFR1 carries named continuous controls directly, without legacy TJR thresholds or direction gating; eyes and foreign mouth ownership remain completely decoupled.
+- **Live routing stays in PC Studio**: Hybrid vs. Model-Only presets and per-channel source switches are controlled directly in `PicoET PC Studio`, so you can adjust routing live without editing module JSON or restarting VRCFaceTracking. Direct `PicoFacialBridge → UnifiedPicoModule` users need zero config changes.
 
-### Notes & Caveats
-- Removing `Tongue.MouthMode` and `Tongue.HybridChannels` from `ModuleConfig` keeps old JSON files loadable (unknown keys are logged and ignored).
-- Eye-only mixed tracking opens no tongue socket and writes no foreign mouth fields. TJR1-only instances leave Up/Down/Roll unchanged; no UDP19031 subscription or native/model maximum merge is included.
-- Development source integration; worn calibration, personal-model accuracy and Avatar behavior remain live-test work. SDK dependency and published version metadata remain unchanged.
+### Notes & Getting Started
+- **Pairing**: Designed to pair with **`PicoET-Enhance v2.9.0-beta.1`** PC Studio. Enable `Tongue.Enabled: true` in `UnifiedPicoModule.json` (or use PC Studio's default `127.0.0.1:45682` output) when testing whole-mouth and tongue tracking.
+- **Eye-only mixed setups unaffected**: When `DisableFaceTracking` is `true` (such as PICO eyes + Cymple mouth), no tongue socket is opened and no external mouth channels are written.
+- **Old config keys tolerated**: `Tongue.MouthMode` and `Tongue.HybridChannels` are no longer needed and are safely ignored if present in existing JSON files.
 
 ## [0.4.1] - 2026-11-05
 

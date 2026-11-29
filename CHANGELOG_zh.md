@@ -2,30 +2,23 @@
 
 [English](CHANGELOG.md) | 简体中文
 
-## [Unreleased] - 2026-11-20
+## [0.5.0-beta.1] - 2026-11-29
 
-### 新增
-- 将 VRCFT 模块简化为纯接收输出器：`Hybrid` / `ModelOnly` 逐通道分流与原生 `PSL1` 合流全部移至 `PicoET` PC Studio，模块仅按有效位直接输出收到的 50 路 `MFR1` 结果。
-- `MFR1` 活跃接管嘴部时，自动在 `BridgeSplit` 控制面上暂停原生面部订阅（眼动保持 90 Hz 不中断、不重置缓存），停止输出或过期后无缝恢复 `Bridge` 原生面捕。
-- 在环回UDP45682接收PC本机TJR1舌头结果，用`Tongue.Enabled`／`Tongue.Port`配置。
-- 增加生产接收器、SDK所有权、生命周期及真实Python编码器互通测试。
-- 接收PC App的MouthLink模型所发80字节TJR2，增加Up／Down／Roll，保留原样TJR1及共用新鲜度规则。
-- 接收256字节MFR1端到端整嘴结果：固定50字段、逐字段有效位及来源身份。
+这是配合 **`PicoET-Enhance v2.9.0-beta.1`** 整嘴与舌部追踪的 VRCFaceTracking 预发布版本（不会覆盖正式版 `v0.4.1`）。
 
-### 修复
-- 修复 `MFR1` 仅含部分通道（例如只输出 6 路舌头的个人模型，或头显 `PSL1` 断流）时将 Bridge 原厂下巴/嘴唇清零的问题：`MouthSdkAdapter` 改为只覆写 `valid_mask` 置位通道，且仅在 `MFR1` 覆盖全部 33 个原厂嘴部通道（含聚合/拆分等价）时才让出 Bridge 面部订阅（`PXR_SUB` mask `3 → 1`）；PC Studio 中显式关闭（`off`）的通道通过 `valid_mask=1, value=0.0` 保持归零。
-- 将已验收的Steam VRCFT 6瞳孔写边界修正同步到开发分支：无实测时写无测量哨兵，保留真实毫米及VRCFT 5的配置占位值。
+### 新功能
+- **接收 PC 端整嘴与舌部追踪数据（`MFR1`）**：通过本机 UDP（默认 `127.0.0.1:45682`，可在 `UnifiedPicoModule.json` 中通过 `Tongue.Enabled` 与 `Tongue.Port` 配置）直接接收 `PicoET PC Studio` 发出的 50 通道整嘴与舌部结果，支持伸舌、舌左/右、舌上/下、卷舌及细分唇颊表情；同时兼容 `TJR1` / `TJR2` 仅舌头数据包。
+- **与头显原厂面捕无感切换**：当 PC Studio 活跃输出整嘴数据时，模块会自动暂停 `PicoFacialBridge` 的原生面部订阅，同时保持 **90 Hz 眼动追踪不断流**；停止 PC Studio 输出或超时后，自动恢复头显原厂面部追踪。
+- **部分通道安全保护**：当 `MFR1` 仅包含部分通道（例如只输出舌头或头显原生嘴部暂断流）时，仅覆写有效通道，自动保留头显原厂下颌与嘴唇驱动，不会把其他嘴部动作清零。
+- **兼容 VRCFT 5.4.5 与 Steam VRCFT 6.0**：同一份 DLL 完整包含 `v0.4.1` 的 Steam VRCFT 6 瞳孔兼容修复。
 
-### 设计理由
-- 将分流配置与实时勾选集中在 PC Studio 设置界面，无需改动 JSON 或重启 VRCFT 即可边用边调；不使用 PC Studio 时，原有 `Bridge → UnifiedPicoModule` 直连路径完全兼容且零改动。
-- 视频、推理与个人流程由配套PicoET PC App完成，嘴部所有权留给VRCFT，SDK仍从模块原Write边界写入。
-- 新鲜absent为明确负例；TJR invalid／stop／过期恢复当前原厂Out并清Left／Right；MFR 释放或过期清零扩展字段并切回直连嘴部。源年龄、sensor时间与序号阻止旧图续期。
-- MFR1直接传递命名连续控制量，不沿用TJR阈值或方向门控；眼源及外部嘴部所有权完全解耦。
+### 设计说明
+- **混搭与逐通道路由交给 PC Studio 实时控制**：无需修改模块 JSON 或重启 VRCFaceTracking，即可在 PC Studio 界面里实时切换「精选混合 / 全量混合 / 仅用模型」与单个通道来源；不使用 PC Studio 整嘴功能的用户原有 `Bridge → UnifiedPicoModule` 直连路径零改动。
 
-### 注意事项
-- 已移除 `Tongue.MouthMode` 与 `Tongue.HybridChannels` 配置项；旧 JSON 中若保留这两个字段，读取时按未知键记录日志并忽略，不报错或改写原文件。
-- 混搭只眼动时不占舌头端口、不写外部嘴部；只用TJR1的实例不动Up／Down／Roll，不提供UDP19031订阅或原厂／模型最大值合并。
-- 本次为开发源码整合，真人校准、个人模型准确性及Avatar表现留待实测。SDK依赖与正式版本元数据不变。
+### 注意事项与快速上手
+- **配对版本**：需搭配 **`PicoET-Enhance v2.9.0-beta.1`** PC Studio 使用；启用整嘴与舌部接收时，请在 `UnifiedPicoModule.json` 中确认 `DisableFaceTracking` 为 `false` 且 `Tongue.Enabled` 为 `true`（默认端口 `45682`）。
+- **眼动混搭不受影响**：若日常使用「PICO 眼追 + Cymple 面捕」（`DisableFaceTracking: true`），模块不会占用 `45682` 端口，也不会写入任何外部嘴部通道。
+- **旧配置向下兼容**：旧版配置中的 `Tongue.MouthMode` 与 `Tongue.HybridChannels` 已不再需要，保留在 JSON 中时会自动忽略而不报错。
 
 ## [0.4.1] - 2026-11-05
 

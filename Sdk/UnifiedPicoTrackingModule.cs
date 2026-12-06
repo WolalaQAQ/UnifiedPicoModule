@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using UnifiedPicoModule.Configuration;
 using UnifiedPicoModule.Core;
 using UnifiedPicoModule.Runtime;
+using UnifiedPicoModule.Transport;
 using VRCFaceTracking;
 using VRCFaceTracking.Core.Library;
 using VRCFaceTracking.Core.Params.Expressions;
@@ -23,6 +24,9 @@ public sealed class UnifiedPicoTrackingModule : ExtTrackingModule
     private bool timerPolicyChanged, timerPolicyAttempted;
     private PowerThrottlingState previousTimerPolicy;
     private double lastError;
+    private TongueReceiver? tongue;
+    private TjrUdpReceiver? tongueTransport;
+    private readonly MouthSdkAdapter mouthAdapter = new();
 
     [StructLayout(LayoutKind.Sequential)]
     private struct PowerThrottlingState { public uint Version, ControlMask, StateMask; }
@@ -55,6 +59,7 @@ public sealed class UnifiedPicoTrackingModule : ExtTrackingModule
             }
             ModuleInformation.Active = true;
             config = ConfigStore.Load(Path.Combine(Path.GetDirectoryName(GetType().Assembly.Location)!, "UnifiedPicoModule.json"), Log);
+            Log("Whole-mouth mode: direct PICO tracking when idle; automatically yields Bridge face demand and accepts MFR1 when PC Studio streams.");
             Log("Eye sources: gaze from the EyeLook shapes; openness from 1 - EyeBlink; native eye packets supply a measured pupil diameter.");
             Log($"Timeout neutralization: {(config.Stale.NeutralizeOnTimeout ? "enabled" : "disabled; hold last values")}.");
             var enabledRules = typeof(PostProcessingSettings).GetProperties().Where(p =>
@@ -67,7 +72,7 @@ public sealed class UnifiedPicoTrackingModule : ExtTrackingModule
             pipeline = new(config); diagnostics = new(Log); stopped = false;
             Status = ownsEye || ownsFace ? ModuleState.Active : ModuleState.Idle;
             if (ownsEye || ownsFace) StartSources();
-            Log("UnifiedPicoModule 0.4.1: X v1/v2; VRCFT 5.4.5 / 6.0, SDK 5.4.5 / net10. UDP is unauthenticated: trusted LAN only.");
+            Log("UnifiedPicoModule 0.5.0: X v1/v2, MFR1/TJR2; VRCFT 5.4.5 / 6.0, SDK 5.4.5 / net10. UDP is unauthenticated: trusted LAN only.");
             return (ownsEye, ownsFace);
         }
     }
@@ -88,14 +93,19 @@ public sealed class UnifiedPicoTrackingModule : ExtTrackingModule
                     try
                     {
                         if (coordinator is null) StartSources();
-                        var (selected, snapshots, now) = coordinator!.Select();
-                        if (selected?.State is ConnectionState.Faulted or ConnectionState.Stopped ||
-                            snapshots.All(s => s.State is ConnectionState.Faulted or ConnectionState.Stopped))
+                        var tongueView = tongue?.Snapshot();
+                        bool hasFreshMouth = ownsFace && tongueView is { Override: true, Mouth: not null };
+                        bool yieldBridgeFace = hasFreshMouth && tongueView!.Mouth!.CoversAllNativeMouth;
+                        coordinator!.SetExternalMouthActive(yieldBridgeFace);
+                        var (selected, snapshots, now) = coordinator.Select();
+                        if (!hasFreshMouth && (selected?.State is ConnectionState.Faulted or ConnectionState.Stopped ||
+                            snapshots.All(s => s.State is ConnectionState.Faulted or ConnectionState.Stopped)))
                             RestoreTimerPolicy();
                         else HonorTimerResolution();
                         var output = pipeline.Evaluate(selected, now);
+                        if (yieldBridgeFace) pipeline.ClearMouth();
                         double writeStarted = MonotonicClock.Now;
-                        Write(output);
+                        WriteWithTongue(output, tongueView);
                         pipeline.Diagnostics.Written(writeStarted, MonotonicClock.Now);
                         diagnostics!.Report(snapshots, selected, output, now, pipeline.Diagnostics);
                         wasActive = true;
@@ -129,6 +139,7 @@ public sealed class UnifiedPicoTrackingModule : ExtTrackingModule
         {
             HonorTimerResolution();
             coordinator = new(config, Log);
+            StartTongue();
             wasActive = true;
         }
         catch
@@ -156,8 +167,38 @@ public sealed class UnifiedPicoTrackingModule : ExtTrackingModule
     }
     private void StopSources()
     {
-        try { coordinator?.Dispose(); }
-        finally { coordinator = null; RestoreTimerPolicy(); }
+        try { StopTongue(); }
+        finally
+        {
+            try { coordinator?.Dispose(); }
+            finally { coordinator = null; RestoreTimerPolicy(); }
+        }
+    }
+    private void StartTongue()
+    {
+        if (!ownsFace || !config.Tongue.Enabled) return;
+        var receiver = new TongueReceiver();
+        try
+        {
+            tongueTransport = new(receiver, config.Tongue.Port, log: Log);
+            tongue = receiver;
+            Log($"PC results TJR1/TJR2/MFR1: listening on 127.0.0.1:{tongueTransport.Port}; expiry350ms.");
+        }
+        catch (System.Net.Sockets.SocketException error)
+        {
+            receiver.Dispose();
+            Log($"PC results TJR1/TJR2/MFR1 unavailable; normal PICO tracking continues: {error.Message}");
+        }
+    }
+    private void StopTongue()
+    {
+        try { tongueTransport?.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+        finally
+        {
+            tongueTransport = null;
+            mouthAdapter.RememberMode(tongue?.Snapshot());
+            tongue?.Dispose(); tongue = null;
+        }
     }
     private void RestoreTimerPolicy()
     {
@@ -181,12 +222,15 @@ public sealed class UnifiedPicoTrackingModule : ExtTrackingModule
     }
     private void Log(string message) => Logger?.LogInformation("{UnifiedPicoMessage}", message);
 
+    private void Write(TrackingOutput output) => WriteWithTongue(output, tongue?.Snapshot());
+
     // Sole UnifiedTracking write boundary; never zero SDK channels we do not own.
-    private void Write(TrackingOutput output)
+    private void WriteWithTongue(TrackingOutput output, TongueView? tongueView)
     {
         var data = UnifiedTracking.Data;
         foreach (var (channel, sdk) in Channels)
             if (ExpressionFrame.IsEye(channel) ? ownsEye : ownsFace) data.Shapes[(int)sdk].Weight = output.Expressions[channel];
+        mouthAdapter.Apply(tongueView, data, ownsFace, output.Expressions[ExpressionChannel.TongueOut], config.LegacyExpressionCeiling);
         if (!ownsEye) return;
         data.Eye.Left.Gaze.x = output.Left.GazeX; data.Eye.Left.Gaze.y = output.Left.GazeY;
         data.Eye.Left.Openness = output.Left.Openness; data.Eye.Left.PupilDiameter_MM = SdkPupil(output.Left);

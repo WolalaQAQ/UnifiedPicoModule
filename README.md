@@ -10,7 +10,7 @@
   <p>One VRCFaceTracking module for all PICO eye and face tracking senders.</p>
 
   <p>
-    <a href="https://github.com/WolalaQAQ/UnifiedPicoModule/releases"><img src="https://img.shields.io/badge/release-v0.4.1-blue?style=flat-square" alt="Release v0.4.1"></a>
+    <a href="https://github.com/WolalaQAQ/UnifiedPicoModule/releases"><img src="https://img.shields.io/badge/release-v0.5.0-blue?style=flat-square" alt="Release v0.5.0"></a>
     <img src="https://img.shields.io/badge/VRCFT-5.4.5%20%7C%206.0-green?style=flat-square" alt="VRCFT 5.4.5 | 6.0">
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=flat-square" alt="Windows 10/11">
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT License"></a>
@@ -35,7 +35,7 @@
 
 PICO headsets can send eye and face tracking data through PicoFacialBridge, PICO Connect, Streaming Assistant, or the older PicoFacialDataDaemon. Each sender uses a different UDP port and packet format. UnifiedPicoModule receives all of them, automatically selects the active source, and outputs a single tracking stream to VRCFaceTracking (VRCFT)—so you only need one module installed.
 
-A single DLL (`v0.4.1`, built against the pinned VRCFT 5.4.5 SDK on `.NET 10`) works on both **VRCFaceTracking 5.4.5** and **Steam VRCFaceTracking 6.0.0.0**.
+A single DLL (`v0.5.0`, built against the pinned VRCFT 5.4.5 SDK on `.NET 10`) works on both **VRCFaceTracking 5.4.5** and **VRCFT 6**.
 
 ## Supported Senders
 
@@ -49,7 +49,7 @@ flowchart LR
     end
 
     M["UnifiedPicoModule<br/>Auto-select · Eye Resolver · Post-Processing"]
-    V["VRCFaceTracking<br/>5.4.5 / Steam 6.0"]
+    V["VRCFaceTracking<br/>5.4.5 / 6.0"]
     VRC["VRChat Avatar"]
 
     B --> M
@@ -71,12 +71,16 @@ flowchart LR
 - **Standard mode:** PicoFacialBridge `0.3.0+` (no headset enhancement module required).
 - **Independent per-eye expressions (`X` v1):** PicoFacialBridge `0.4.0+` + [PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance) `2.2.0+`.
 - **High-rate independent clocks (`X` v2, separate left-eye / right-eye / mouth clocks):** PicoFacialBridge `0.5.0+` + PicoET-Enhance `2.3.0+`.
+- **PC extended whole-mouth & tongue tracking (`MFR1`, Experimental):** [PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance) `2.9.0+` PC Studio over IPv4 loopback UDP `127.0.0.1:45682` (`Tongue.Enabled`, default `true`). When PC Studio actively streams all 33 native mouth channels, this module automatically pauses Bridge face demand while keeping 90 Hz eye tracking uninterrupted; partial-channel streams keep Bridge face active underneath. See [TONGUE.md](TONGUE.md).
+
+> [!NOTE]
+> **Extended mouth & tongue tracking is still an experimental feature.** Cross-person generalization across different face shapes and headset fits is not yet confirmed. Feedback via [GitHub Issues](https://github.com/WolalaQAQ/PicoET-Enhance/issues) or our community group is warmly welcome—and sharing a recorded dataset from PC Studio's **Capture** tab to help improve cross-user generalization would be deeply appreciated!
 
 Across every sender, gaze is derived from each eye's `EyeLookIn`, `EyeLookOut`, `EyeLookUp`, and `EyeLookDown` shapes, and eyelid openness comes from `1 - EyeBlink`. Native eye packets supply only the measured pupil diameter.
 
 ## Quick Install
 
-**Requirements:** Windows 10 or 11, VRCFaceTracking `5.4.5` or Steam VRCFaceTracking `6.0.0.0`, a supported sender on the same local network, and a face-tracking-enabled VRChat avatar.
+**Requirements:** Windows 10 or 11, VRCFaceTracking `5.4.5` or VRCFT `6.0`, a supported sender on the same local network, and a face-tracking-enabled VRChat avatar.
 
 1. **Disable conflicting PICO modules.** Turn off or uninstall older PICO modules such as `PicoFacialDataModule`, `PicoStreamingAssistantFTUDP` (SAFT), and `VRCFTPicoModule` (lonelyicer / pike forks). They bind ports `9030`, `29765`, and `29763`, and merely toggling tracking off inside VRCFT does not always release the sockets.
 2. **Download the release package.** Grab the latest ZIP from the [Releases](https://github.com/WolalaQAQ/UnifiedPicoModule/releases) page (and verify its `.sha256` checksum), or build it yourself under [Build from Source](#build-from-source).
@@ -128,6 +132,7 @@ Most users only ever touch these settings:
 | `Bridge.IP` | `null` | Set to your headset's IPv4 address (shown in PicoFacialBridge) if auto-discovery fails, you use VPN/virtual adapters, or multiple headsets share the LAN |
 | `Source` | `"Auto"` | Set to `"Bridge"` or `"Streaming"` to lock one source and skip opening the other ports |
 | `DisableEyeTracking` / `DisableFaceTracking` | `false` | Disable one side (e.g., set `DisableFaceTracking: true` when mixing PICO eye tracking with Cymple mouth tracking). With Bridge, the headset stops sending the disabled channel |
+| `Tongue.Enabled` / `Tongue.Port` | `true` / `45682` | Receive PC Studio extended whole-mouth (`MFR1`) or compatible tongue (`TJR1`/`TJR2`) results on IPv4 loopback when this module owns face output |
 | `EyeGain` | All `1` | Per-eye multipliers (`LeftX`, `LeftY`, `RightX`, `RightY`, `LeftOpenness`, `RightOpenness`, range `0–10`) |
 | `AllowFallback` | `false` | Set `true` (in `Auto` mode) to switch automatically to the other source if the active source goes down |
 | `Stale.NeutralizeOnTimeout` | `false` | By default, the module holds the last gaze, eyelids, pupil, and expressions on timeout. Set `true` to reset to neutral after `Stale.EyeMs` / `Stale.FaceMs` (default `250` ms) |
@@ -196,7 +201,7 @@ It generates a new JSON config alongside a line-by-line migration report and nev
 ### Compatibility & Verification Scope
 
 - **VRCFaceTracking 5.4.5 (PICO 4 Pro):** Verified live with PicoFacialBridge `0.5.0` + PicoET-Enhance `2.3.0` (`X` v2, including Virtual Desktop + Cymple mouth / PICO eye mix, eye-only, and combined PICO tracking), PicoFacialBridge `0.3.0+` (`BridgeSplit`), and PICO Connect `10.6.6` (`faceTrackingTransferProtocol=2`, port `29765`, ~72 Hz). The actual OSC send rate to VRChat depends on the VRCFT host; see [Measured 90 Hz Throughput](https://github.com/WolalaQAQ/PicoET-Enhance#measured-90-hz-throughput) and [VRCFT-Enhance](https://github.com/WolalaQAQ/VRCFT-Enhance).
-- **Steam VRCFaceTracking 6.0.0.0 (Build `26384174`, commit `3d36379`):** Verified via isolated component tests covering module loading, native face blobs, legacy avatar parameters, and pupil sentinel encoding. When no measured pupil is available, VRCFT 6 receives `0` (its unavailable-measurement sentinel, avoiding false pupil constriction), while VRCFT 5 retains `Stale.NeutralPupilMillimeters`. Live Cymple + VRCFT 6 mixing, full avatar rendering on VRCFT 6, single-eye quality failure (`state = 0`), and multi-hour sessions have not yet been tested.
+- **VRCFT 6 (`6.0.0.0`, commit `3d36379`):** Verified via isolated component tests covering module loading, native face blobs, legacy avatar parameters, and pupil sentinel encoding. When no measured pupil is available, VRCFT 6 receives `0` (its unavailable-measurement sentinel, avoiding false pupil constriction), while VRCFT 5 retains `Stale.NeutralPupilMillimeters`. Live Cymple + VRCFT 6 mixing, full avatar rendering on VRCFT 6, single-eye quality failure (`state = 0`), and multi-hour sessions have not yet been tested.
 
 ### Security & Privacy
 
@@ -240,7 +245,7 @@ The release ZIP and `.sha256` checksum are written to `artifacts/`. Host VRCFace
 | **[PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance)** | Real pupil diameter, independent per-eye expressions, 90/90 Hz tracking, on-headset tuning & LAN camera streaming for PICO 4 Pro |
 | **[PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge)** | Rootless on-headset UDP sender for PICO eye and face tracking with per-channel subscription |
 | **[UnifiedPicoModule](https://github.com/WolalaQAQ/UnifiedPicoModule)** | Unified PC VRCFaceTracking receiver module *(this repository)* |
-| **[VRCFT-Enhance](https://github.com/WolalaQAQ/VRCFT-Enhance)** | Low-latency polling and snapshot consistency patches for VRCFaceTracking 5.4.5 and Steam 6.0 |
+| **[VRCFT-Enhance](https://github.com/WolalaQAQ/VRCFT-Enhance)** | Low-latency polling and snapshot consistency patches for VRCFaceTracking 5.4.5 and VRCFT 6 |
 | **[PicoRegionSwitch](https://github.com/WolalaQAQ/PicoRegionSwitch)** | Offline on-headset CN / Global app switcher with isolated dual-region data banks |
 | **[PicoUSB-Quiet](https://github.com/WolalaQAQ/PicoUSB-Quiet)** | Suppresses PICO OS app-switch prompts and USB confirmation flashes on USB re-attach |
 

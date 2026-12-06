@@ -18,6 +18,21 @@ The module package includes the full MIT license text. This license applies only
 
 ## Reference sources
 
+### PC tongue integration
+
+The development TJR1/TJR2 receiver replaces the headset receiver proposed in
+[Rulez777's PR #1](https://github.com/WolalaQAQ/UnifiedPicoModule/pull/1), reviewed
+at `f91d18d46e5661ea9e205eee9d854d965c4c99bc`. Its loopback wire format, source-age
+state machine and lifecycle tests are this project's implementation. The old
+`Sdk/TongueReceiver.cs` and TNG2 subscription are not copied. The paired
+PicoET-Enhance PC app documents its model/code attribution in its own repository.
+
+The extended tongue channels are inspired by UndefinedSignal's MIT-licensed
+[MouthLink contribution](https://github.com/WolalaQAQ/PicoET-Enhance/issues/5).
+TJR2 and the extended SDK ownership/lifecycle handling are independently implemented;
+MouthLink's native ORT bindings, image resampler and camera transport are not copied
+into this module.
+
 This project is an independent implementation. It does not copy the unclear-license code from SAFT or lonelyicer, and it does not work around licensing requirements by renaming, translating or AI-rewriting that code. Neither the implementations nor the images from SAFT and lonelyicer are included in this project. Renaming, translating or AI-rewriting does not constitute a license.
 
 The assessments in this section apply only to the snapshots that were reviewed. They do not claim that the authors have never granted a license through other channels.
@@ -138,7 +153,7 @@ SOFTWARE.
 - Author: benaclejames
 - Repository: https://github.com/benaclejames/VRCFaceTracking
 - Development baseline: [`7add14873e398c4095d06913cdeee7a01fc43fab`](https://github.com/benaclejames/VRCFaceTracking/tree/7add14873e398c4095d06913cdeee7a01fc43fab), net10.0, AssemblyVersion 5.4.5.0
-- Compatibility-test target: Steam 6.0.0.0 at [`3d36379253d26961560d84acecd01d509aea467a`](https://github.com/benaclejames/VRCFaceTracking/tree/3d36379253d26961560d84acecd01d509aea467a), also Apache-2.0; no host DLLs are distributed.
+- Compatibility-test target: VRCFT 6.0.0.0 at [`3d36379253d26961560d84acecd01d509aea467a`](https://github.com/benaclejames/VRCFaceTracking/tree/3d36379253d26961560d84acecd01d509aea467a), also Apache-2.0; no host DLLs are distributed.
 - License: Apache-2.0, see the [LICENSE at the pinned commit](https://github.com/benaclejames/VRCFaceTracking/blob/7add14873e398c4095d06913cdeee7a01fc43fab/LICENSE) and the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 - Copyright notice: the license's copyright appendix reads Copyright 2024 benaclejames
 - Use: references to the SDK / Core interfaces.
@@ -160,7 +175,7 @@ This file is not a redistribution license addendum for the Apache-2.0 DLLs. The 
 - Source repository: [dotnet/dotnet pinned commit](https://github.com/dotnet/dotnet/tree/fad253f51b461736dfd3cd9c15977bb7493becef)
 - Dependencies: the net10 target depends on `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.1
 
-The module project references this package with `PrivateAssets=all`. `PrivateAssets` is a dependency-flow setting. It does not guarantee that the files are never copied, and it is not a license. The module package is assembled from a file allowlist and contains no logging or other NuGet DLLs. The required runtime dependencies are provided by the host; official VRCFT 5.4.5 has live validation, and Steam 6 has isolated component validation. Distributing these components instead would require a separate review of copyrights, licenses and addenda. Microsoft's copyright is not held by this project.
+The module project references this package with `PrivateAssets=all`. `PrivateAssets` is a dependency-flow setting. It does not guarantee that the files are never copied, and it is not a license. The module package is assembled from a file allowlist and contains no logging or other NuGet DLLs. The required runtime dependencies are provided by the host; official VRCFT 5.4.5 has live validation, and VRCFT 6 has isolated component validation. Distributing these components instead would require a separate review of copyrights, licenses and addenda. Microsoft's copyright is not held by this project.
 
 ## Assets and future updates
 

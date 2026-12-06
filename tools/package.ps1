@@ -20,7 +20,7 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $stage = Join-Path $artifacts "stage-$stamp"
 New-Item -ItemType Directory -Path $stage | Out-Null
 Copy-Item $dll $stage
-foreach ($file in @('module.json','README.md','README_zh.md','CHANGELOG.md','CHANGELOG_zh.md','CONTRIBUTING.md','CONTRIBUTING_zh.md','THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES_zh.md','LICENSE')) {
+foreach ($file in @('module.json','README.md','README_zh.md','TONGUE.md','TONGUE_zh.md','CHANGELOG.md','CHANGELOG_zh.md','CONTRIBUTING.md','CONTRIBUTING_zh.md','THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES_zh.md','LICENSE')) {
     Copy-Item (Join-Path $root $file) $stage
 }
 # Do not recursively copy docs: agent-only records can contain personal paths/history.
@@ -30,6 +30,9 @@ New-Item -ItemType Directory -Path $brandingStage -Force | Out-Null
 foreach ($asset in @('logo-dark.svg','logo-light.svg','module-icon.svg','logo-dark.png','logo-light.png','module-icon.png')) {
     Copy-Item (Join-Path $root "assets/branding/$asset") $brandingStage
 }
+$communityStage = Join-Path $stage 'assets/community'
+New-Item -ItemType Directory -Path $communityStage -Force | Out-Null
+Copy-Item (Join-Path $root 'assets/community/qq-group-qr.png') $communityStage
 $publicDocs = @('configuration.md','configuration_zh.md','postprocessing.md','postprocessing_zh.md','protocol.md','protocol_zh.md','development.md','development_zh.md','privacy.md','privacy_zh.md')
 $docsStage = Join-Path $stage 'docs'
 New-Item -ItemType Directory -Path $docsStage | Out-Null
@@ -37,6 +40,9 @@ foreach ($document in $publicDocs) { Copy-Item (Join-Path $root "docs/$document"
 $toolDocs = Join-Path $stage 'tools/ConfigTool'
 New-Item -ItemType Directory -Path $toolDocs | Out-Null
 foreach ($toolDoc in @('README.md','README_zh.md')) { Copy-Item (Join-Path $PSScriptRoot "ConfigTool/$toolDoc") $toolDocs }
+$compatDocs = Join-Path $stage 'tools/CompatibilityTests'
+New-Item -ItemType Directory -Path $compatDocs | Out-Null
+foreach ($compatDoc in @('README.md','README_zh.md')) { Copy-Item (Join-Path $PSScriptRoot "CompatibilityTests/$compatDoc") $compatDocs }
 # A developer's runtime JSON can contain IPs and migration paths. Always export clean
 # model defaults, never package that file or personal migration reports.
 $configTool = Join-Path $PSScriptRoot 'ConfigTool/bin/Release/net10.0/UnifiedPicoConfigTool.dll'

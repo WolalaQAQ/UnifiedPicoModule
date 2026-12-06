@@ -164,6 +164,13 @@ public sealed class TrackingPipeline
         output.Clamp(config.LegacyExpressionCeiling ? 0.99f : 1);
         return new(output, left, right);
     }
+    public void ClearMouth()
+    {
+        foreach (var channel in Enum.GetValues<ExpressionChannel>())
+            if (!ExpressionFrame.IsEye(channel)) { faceOutput[channel] = 0; mouthOutput[channel] = 0; }
+        mouthProcessor.Reset();
+        mouthSequence = -1; hadFreshMouth = false; lastProcessedMouthArrival = 0;
+    }
     private void KeepIndependentExpressions(RawFace raw, ExpressionFrame output)
     {
         bool leftAvailable = raw.EyeAvailable(true), rightAvailable = raw.EyeAvailable(false);

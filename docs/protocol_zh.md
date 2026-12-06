@@ -2,7 +2,7 @@
 
 [English](protocol.md) | 简体中文 · [README](../README_zh.md) · [配置说明](configuration_zh.md)
 
-本文档说明 UnifiedPicoModule 解码的四种 UDP 线格式、Bridge 控制握手、眼动与瞳孔解析以及数据源选择规则。实现以 `Protocol/`、`Transport/`、`Mapping/`、`Runtime/` 和 `Sdk/` 中的源码为准（源码不随发布 ZIP 分发）。
+本文档说明 UnifiedPicoModule 解码的四种主 UDP 线格式、本机环回 `MFR1` 整嘴结果格式（`TJR1`/`TJR2` 见 [TONGUE_zh.md](../TONGUE_zh.md#tjr1线格式)）、Bridge 控制握手、眼动与瞳孔解析以及数据源选择规则。实现以 `Protocol/`、`Transport/`、`Mapping/`、`Runtime/` 和 `Sdk/` 中的源码为准（源码不随发布 ZIP 分发）。
 
 上述四种格式均由本模块独立实现，参考来源与许可边界见[第三方声明](../THIRD_PARTY_NOTICES_zh.md)。
 
@@ -24,6 +24,58 @@
 
 ---
 
+## `MFR1` 整嘴结果
+
+`MFR1` 传输 `PicoET PC Studio` 推理产生的 `pico-mouth50-v1` 连续嘴部控制量，与 `TJR1`／`TJR2` 共用本机 IPv4 环回监听（`127.0.0.1:Tongue.Port`，默认 `45682`）。仅当 `Tongue.Enabled=true` 且 VRCFT 将面部输出权交给本模块时才开启监听；它不选择面捕来源、不传图像，也不在 VRCFT 内运行模型。Cymple 等其他模块拥有嘴部时，本模块不写入也不清除其嘴部通道；PICO 眼追保持原有行为。
+
+每包恰好 `256` 字节，对应 Python `struct.Struct('<4sHHQQQQQfI50f')`，整数与 IEEE 754 binary32 浮点均为 little-endian。
+
+| 偏移 | 类型 | 字段 |
+|---:|---|---|
+| `0` | 4 字节 | ASCII `MFR1` |
+| `4` | `uint16` | 版本 `1` |
+| `6` | `uint16` | 数据报长度 `256` |
+| `8` | `uint64` | 非零 PC 输出 `session_id` |
+| `16` | `uint64` | `source_seq` |
+| `24` | `uint64` | 原图 `mouth_sensor_ns` |
+| `32` | `uint64` | PC 发包单调时间 `pc_emit_mono_ns`（仅作诊断） |
+| `40` | `uint64` | `valid_mask`（仅允许低 50 位 `0–49`） |
+| `48` | `float32` | 发包时 `source_age_ms`，有限且非负 |
+| `52` | `uint32` | `state`：`0` 为有效新结果，`1` 为无效／释放 |
+| `56` | `float32[50]` | 按下列固定顺序排列的控制量 |
+
+前 44 项保留 MouthLink 旧顺序，最后追加六项；左右均为佩戴者自身左右。
+
+```text
+ 0 CheekPuff             1 CheekSquintL          2 CheekSquintR
+ 3 JawForward            4 JawLeft               5 JawOpen
+ 6 JawRight              7 MouthClose            8 MouthDimpleL
+ 9 MouthDimpleR         10 MouthFrownL           11 MouthFrownR
+12 MouthFunnel          13 MouthLeft             14 MouthLowerDownL
+15 MouthLowerDownR      16 MouthPressL           17 MouthPressR
+18 MouthPucker          19 MouthRight            20 MouthRollLower
+21 MouthRollUpper       22 MouthShrugLower       23 MouthShrugUpper
+24 MouthSmileL          25 MouthSmileR           26 MouthStretchL
+27 MouthStretchR        28 MouthUpperUpL         29 MouthUpperUpR
+30 NoseSneerL           31 NoseSneerR            32 TongueOut
+33 TongueLeft           34 TongueRight           35 TongueUp
+36 TongueDown           37 CheekPuffLeft         38 CheekPuffRight
+39 CheekSuckLeft        40 CheekSuckRight        41 MouthTightenerLeft
+42 MouthTightenerRight  43 TongueRoll            44 MouthUpperLeft
+45 MouthUpperRight      46 MouthLowerLeft        47 MouthLowerRight
+48 LipFunnelUpper       49 LipFunnelLower
+```
+
+`state = 0` 至少有一位有效，设位字段须有限且在 `[0, 1]` 内，未设位字段必须写 `0`；`state = 1` 要求 `valid_mask = 0` 且 50 项值全为 `0`。
+
+### 顺序、释放与 SDK 映射
+
+- **顺序与单向升级：** `TJR` 与 `MFR` 共用同一接收器与顺序记录。同一会话内 `source_seq` 须递增，有效结果须推进 `mouth_sensor_ns`；接纳 `MFR1` 后，该监听生命周期内不再接受 `TJR1`／`TJR2`。
+- **源时钟过期：** 有效期从图像源计算为 `350 ms`（`350 - source_age_ms`），锚定到本机单调时钟，积压或重复包均不能续期。
+- **SDK 映射与 Bridge 退订：** 在模块唯一的 `Write` 边界，活跃 `MFR1` 仅覆写 `valid_mask` 置位通道。仅当 `MFR1` 覆盖全部 33 个原厂嘴部通道（含聚合／拆分等价覆盖）时，模块才会临时清除 Bridge 面部请求位：同时拥有眼动与面部时从 `3 → 1`（不重置眼动状态），仅拥有面部时从 `2 → 0`；部分通道流保持 Bridge 面部订阅（`mask = 3` 或 `2`）不断。PC Studio 中显式关闭（`off`）的通道以 `valid_mask = 1, value = 0.0` 归零。释放、断开或过期后清零扩展字段（`33..49`）并恢复直连 Bridge 面部追踪（`1 → 3` 或 `0 → 2`）。
+
+---
+
 ## Bridge 连接流程
 
 `BridgeSplit` 与 `DaemonLegacy536` 共用 UDP `9030` 端口以及同一套发现和对端锁定逻辑。Bridge 为单客户端会话，不是多端转发中继。
@@ -42,7 +94,7 @@ sequenceDiagram
     Note over PC: 锁定对端 IP:9030，生成 16 位十六进制订阅 id
 
     loop 确认前每 1 秒一次（及每次收到 PXR_MODE 时）
-        PC->>HMD: PXR_SUB id=<16 hex> mask=<1..3>
+        PC->>HMD: PXR_SUB id=<16 hex> mask=<0..3>
     end
 
     HMD-->>PC: PXR_SUB_ACK id=<同上> mask=<0..3> epoch=<16 hex>
@@ -115,11 +167,11 @@ PXR_MODE mode=<normal|enhance> rooted=<0|1> enhance=<0|1> gate=<0|1> plugin=<off
 只有收到合法的 `PXR_MODE` 且 `Bridge.Protocol` 未固定为 `DaemonLegacy536` 时，模块才会发送 `PXR_SUB`。旧版 daemon 在心跳期间收到 `POLO` 以外的应答会判定心跳失败，因此模块绝不向未通告模式的对端发送订阅。
 
 ```text
-PXR_SUB id=<16 位小写十六进制> mask=<1|2|3>
+PXR_SUB id=<16 位小写十六进制> mask=<0|1|2|3>
 PXR_SUB_ACK id=<同上 16 位> mask=<0|1|2|3> epoch=<16 位小写十六进制>
 ```
 
-- **通道掩码：** `1` = 眼动，`2` = 面部，`3` = 眼动与面部。请求掩码为 VRCFT 宿主分配通道与模块配置（`!DisableEyeTracking`、`!DisableFaceTracking`）的交集；若请求掩码为 `0`，模块不启动数据源。
+- **通道掩码：** `1` = 眼动，`2` = 面部，`3` = 眼动与面部，`0` = 仅拥有面部且由 `MFR1` 接管时的临时退订状态。基础请求掩码为 VRCFT 宿主分配通道与模块配置（`!DisableEyeTracking`、`!DisableFaceTracking`）的交集；若基础掩码为 `0`，模块不启动数据源。当活跃 `MFR1` 完整覆盖全部 33 个原厂嘴部通道时，实际发送的 `PXR_SUB` 会临时清除面部 bit（`3 → 1` 或 `2 → 0`），并在释放或过期后恢复。
 - **重发节奏：** 收到确认前每 `1` 秒重发一次，每次收到 `PXR_MODE` 也会重发。订阅请求具备幂等性。
 - **确认校验：** 必须**恰为 61 字节**且完全符合上述单空格格式，来自已锁定对端，`id` 与当前 `subscriptionId` 一致，有效 `mask` 在 `0..3` 且为 `requestedMask` 的子集，`epoch` 为正的 signed int64（`1..Int64.MaxValue`）。已订阅后 `epoch` 不得倒退，同一 `epoch` 下 `mask` 不得改变。
 

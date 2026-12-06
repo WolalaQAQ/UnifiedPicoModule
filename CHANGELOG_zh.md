@@ -2,6 +2,22 @@
 
 [English](CHANGELOG.md) | 简体中文
 
+## [0.5.0] - 2026-12-06
+
+### 新增
+- **接收 PC 端嘴部扩展与舌部追踪数据（`MFR1`，实验功能）**：将 `v0.5.0-beta.1` 的整嘴接收能力正式合入主线，与 **`PicoET-Enhance v2.9.0+`** 配套使用。通过 IPv4 环回 UDP（默认 `127.0.0.1:45682`，可在 `UnifiedPicoModule.json` 中通过 `Tongue.Enabled` 与 `Tongue.Port` 配置）接收 `PicoET PC Studio` 发出的 50 通道整嘴与舌部结果（伸舌、舌左/右、舌上/下、卷舌及细分唇颊表情），同时兼容 `TJR1` / `TJR2` 仅舌头数据包。
+- **与头显原厂面捕无感切换**：当 PC Studio 发送的 `MFR1` 覆盖全部 33 个原厂嘴部通道时，模块自动暂停 `PicoFacialBridge` 的原生面部订阅（`PXR_SUB` 掩码 `3 → 1`），同时保持 **90 Hz 眼动追踪不断流**；停止 PC Studio 输出或超时后，自动恢复头显原厂面部追踪。
+- **部分通道安全保护**：当 `MFR1` 仅包含部分通道（例如仅 6 路舌头个人模型，或头显原生标签暂时断流）时，仅覆写有效通道，自动保留头显原厂下颌与嘴唇驱动。
+- **兼容 VRCFT 5.4.5 与 VRCFT 6**：同一份 DLL 完整保留 `v0.4.1` 的 VRCFT 6 瞳孔兼容行为。
+
+### 设计理由
+- **混搭与逐通道路由交给 PC Studio 实时控制**：无需修改模块 JSON 或重启 VRCFaceTracking，即可在 PC Studio 界面中实时切换「精选混合 / 全量混合 / 仅用模型」与单个通道来源；不使用 PC Studio 整嘴功能的用户原有 `Bridge → UnifiedPicoModule` 直连路径零改动。
+
+### 注意事项
+- **实验功能说明与反馈／数据集征集**：配套 `PicoET-Enhance v2.9.0+` PC Studio 的嘴部扩展与舌部追踪目前仍为实验功能，暂无法确定不同用户的跨人泛化表现。非常欢迎大家体验后通过 [GitHub Issues](https://github.com/WolalaQAQ/PicoET-Enhance/issues) 或交流群多向我反馈；如果愿意用 PC Studio 录制素材并提供数据集帮助改进跨人泛化，更是万分感谢！
+- **配对与默认值**：`Tongue.Enabled` 默认为 `true`、端口 `45682`。若日常使用「PICO 眼追 + Cymple 面捕」（`DisableFaceTracking: true`），模块不会打开 `45682` 端口，也不会写入任何外部嘴部通道。
+- **旧配置向下兼容**：旧版配置中的 `Tongue.MouthMode` 与 `Tongue.HybridChannels` 已不再需要，保留在 JSON 中时会自动忽略而不报错。
+
 ## [0.4.1] - 2026-11-05
 
 ### 新增

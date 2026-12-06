@@ -89,6 +89,10 @@ When using `BridgeSplit`, the module subscribes only to eye channels so the head
     "SessionTimeoutMs": 2000,
     "HeaderProfile": null
   },
+  "Tongue": {
+    "Enabled": true,
+    "Port": 45682
+  },
   "EyeGain": {
     "LeftX": 1,
     "LeftY": 1,
@@ -160,11 +164,12 @@ When using `BridgeSplit`, the module subscribes only to eye channels so the head
 | `DisableFaceTracking` | boolean | `false` | `true` / `false` | Disables facial expression output |
 | `Bridge` | object | see [Bridge](#bridge) | — | Receiver settings for port `9030` (PicoFacialBridge / PicoFacialDataDaemon) |
 | `Streaming` | object | see [Streaming](#streaming) | — | Receiver settings for ports `29765` and `29763` (PICO Connect / Streaming Assistant) |
+| `Tongue` | object | see [Tongue](#tongue) | — | Loopback receiver for PC Studio whole-mouth (`MFR1`) and legacy tongue (`TJR1`/`TJR2`) results |
 | `EyeGain` | object | all `1` | — | Per-eye gaze and eyelid openness multipliers |
 | `Stale` | object | see [Stale](#stale) | — | Expiry timers, hold vs. neutralize behavior, and VRCFT 5 neutral pupil size |
 | `AllowFallback` | boolean | `false` | `true` / `false` | In `Auto` mode, switches to the other receiver if the selected source stops delivering usable data |
 | `AutoSelectionWindowMs` | integer | `1500` | `100–60000` | Startup window (ms) during which `Auto` waits exclusively for Bridge before accepting Streaming |
-| `LegacyExpressionCeiling` | boolean | `false` | `true` / `false` | Caps expression output at `0.99` instead of `1.0` (used for SAFT migration; not needed on fresh installs) |
+| `LegacyExpressionCeiling` | boolean | `false` | `true` / `false` | Caps native and legacy `TJR1`/`TJR2` expression outputs at `0.99` instead of `1.0` (`MFR1` whole-mouth channels write direct `[0, 1]` values; used for SAFT migration, not needed on fresh installs) |
 | `PostProcessing` | object | only `ChannelGain` on | — | PC expression post-processing rules; see [`PostProcessing`](#postprocessing) |
 | `Migration` | object or `null` | `null` | — | Provenance metadata written by `UnifiedPicoConfigTool`; ignored at runtime |
 
@@ -242,6 +247,19 @@ By default (`null`), port `29765` checks only length (`>= 908` bytes) and `track
 | `Version` | integer | `0–65535` |
 
 If any of the six fields is missing or out of range, the entire `HeaderProfile` falls back to `null` (default permissive acceptance on `29765`; port `29763` is unaffected). See the [Protocol Reference](protocol.md) for byte offsets.
+
+---
+
+## `Tongue`
+
+Receives PC-side extended whole-mouth (`MFR1`, experimental) and legacy tongue (`TJR1`/`TJR2`) results from `PicoET PC Studio` on IPv4 loopback (`127.0.0.1`). The listener opens only when `Tongue.Enabled` is `true` and VRCFT grants this module face ownership.
+
+| Key | Type | Default | Valid Values & Fallback | What It Does |
+|---|---|---|---|---|
+| `Enabled` | boolean | `true` | `true` / `false` | Enables or disables the loopback mouth/tongue receiver |
+| `Port` | integer | `45682` | `1–65535`; invalid → `45682` | Local IPv4 loopback UDP port matching PC Studio's output port |
+
+PC results always expire within `350 ms` from image source time, independent of `Stale.NeutralizeOnTimeout`. Per-channel routing (`curated`, `hybrid`, `model_only`, `custom`) is configured live in PC Studio rather than in `UnifiedPicoModule.json` (legacy `Tongue.MouthMode` and `Tongue.HybridChannels` keys are ignored if present). See [TONGUE.md](../TONGUE.md).
 
 ---
 

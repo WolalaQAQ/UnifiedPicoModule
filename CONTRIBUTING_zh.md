@@ -70,7 +70,7 @@ pwsh -NoProfile -File tools/test-compatibility.ps1
 
 - [ ] 遵守洁净室规则；新增协议参考已登记至 `THIRD_PARTY_NOTICES*.md`
 - [ ] `./tools/build.ps1 -Configuration Release` 零警告通过
-- [ ] `pwsh -NoProfile -File tools/test-compatibility.ps1` 在 VRCFT 5.4.5 与 Steam VRCFT 6 下均通过
+- [ ] `pwsh -NoProfile -File tools/test-compatibility.ps1` 在 VRCFT 5.4.5 与 VRCFT 6 下均通过
 - [ ] 修改默认配置时已重新导出 `config/UnifiedPicoModule.example.json`
 - [ ] 中英文文档已同步更新
 - [ ] PR 说明中准确区分已验证与未验证范围

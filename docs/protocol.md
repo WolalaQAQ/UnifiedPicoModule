@@ -2,7 +2,7 @@
 
 English | [简体中文](protocol_zh.md) · [README](../README.md) · [Configuration](configuration.md)
 
-This reference specifies the four UDP wire formats decoded by UnifiedPicoModule, the Bridge control handshake, eye/pupil resolution, and source-selection rules. The authoritative implementation lives in `Protocol/`, `Transport/`, `Mapping/`, `Runtime/`, and `Sdk/` (source files are not bundled in the release ZIP).
+This reference specifies the four main UDP wire formats decoded by UnifiedPicoModule, the loopback `MFR1` whole-mouth result format (`TJR1`/`TJR2` are specified in [TONGUE.md](../TONGUE.md#tjr1-wire-format)), the Bridge control handshake, eye/pupil resolution, and source-selection rules. The authoritative implementation lives in `Protocol/`, `Transport/`, `Mapping/`, `Runtime/`, and `Sdk/` (source files are not bundled in the release ZIP).
 
 All four formats are implemented independently; reference origins and license boundaries are documented in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
@@ -24,6 +24,58 @@ All four formats are implemented independently; reference origins and license bo
 
 ---
 
+## `MFR1` Whole-Mouth Results
+
+`MFR1` carries the `pico-mouth50-v1` continuous mouth controls from `PicoET PC Studio` inference. It shares the IPv4 loopback listener with `TJR1`/`TJR2` (`127.0.0.1:Tongue.Port`, default `45682`). The listener starts only when `Tongue.Enabled=true` and VRCFT grants this module face ownership. It does not select a face source, carry images, or run a model inside VRCFT. When another module such as Cymple owns the face, this module neither writes nor clears its mouth channels; PICO eye output is unchanged.
+
+Each datagram is exactly `256` bytes, equivalent to Python `struct.Struct('<4sHHQQQQQfI50f')`. All integers and IEEE 754 binary32 floats are little-endian.
+
+| Offset | Type | Field |
+|---:|---|---|
+| `0` | 4 bytes | ASCII `MFR1` |
+| `4` | `uint16` | Version, `1` |
+| `6` | `uint16` | Datagram size, `256` |
+| `8` | `uint64` | Nonzero PC output `session_id` |
+| `16` | `uint64` | `source_seq` |
+| `24` | `uint64` | Original image `mouth_sensor_ns` |
+| `32` | `uint64` | PC emission monotonic `pc_emit_mono_ns` (diagnostic only) |
+| `40` | `uint64` | `valid_mask` (only bits `0–49` are allowed) |
+| `48` | `float32` | `source_age_ms` at emission, finite and nonnegative |
+| `52` | `uint32` | `state`: `0` fresh, `1` invalid/release |
+| `56` | `float32[50]` | Controls in the order below |
+
+The first 44 controls preserve the earlier MouthLink order; six are appended. Left/right always mean the wearer's left/right.
+
+```text
+ 0 CheekPuff             1 CheekSquintL          2 CheekSquintR
+ 3 JawForward            4 JawLeft               5 JawOpen
+ 6 JawRight              7 MouthClose            8 MouthDimpleL
+ 9 MouthDimpleR         10 MouthFrownL           11 MouthFrownR
+12 MouthFunnel          13 MouthLeft             14 MouthLowerDownL
+15 MouthLowerDownR      16 MouthPressL           17 MouthPressR
+18 MouthPucker          19 MouthRight            20 MouthRollLower
+21 MouthRollUpper       22 MouthShrugLower       23 MouthShrugUpper
+24 MouthSmileL          25 MouthSmileR           26 MouthStretchL
+27 MouthStretchR        28 MouthUpperUpL         29 MouthUpperUpR
+30 NoseSneerL           31 NoseSneerR            32 TongueOut
+33 TongueLeft           34 TongueRight           35 TongueUp
+36 TongueDown           37 CheekPuffLeft         38 CheekPuffRight
+39 CheekSuckLeft        40 CheekSuckRight        41 MouthTightenerLeft
+42 MouthTightenerRight  43 TongueRoll            44 MouthUpperLeft
+45 MouthUpperRight      46 MouthLowerLeft        47 MouthLowerRight
+48 LipFunnelUpper       49 LipFunnelLower
+```
+
+For `state = 0`, at least one mask bit must be set; every supported value must be finite and within `[0, 1]`, and unset bits must carry `0`. `state = 1` requires `valid_mask = 0` and all 50 values zero.
+
+### Ordering, Release, and SDK Mapping
+
+- **Ordering & one-way promotion:** `TJR` and `MFR` share one receiver and ordering history. Within a session, `source_seq` must increase and fresh results must advance `mouth_sensor_ns`. Once `MFR1` is accepted, `TJR1`/`TJR2` packets are rejected for the lifetime of that listener.
+- **Source-clock expiry:** Lease is `350 ms` from the image source (`350 - source_age_ms`), anchored to local monotonic time without ever moving the anchor forward on backlog or duplicates.
+- **SDK mapping & Bridge handover:** At the module's sole `Write` boundary, active `MFR1` frames write only bits set in `valid_mask`. The module clears the Bridge face demand bit only when `MFR1` covers all 33 native mouth channels (including aggregate/split equivalents): `mask` transitions `3 → 1` when owning both eyes and face (without resetting eye state), or `2 → 0` when owning face only; partial-channel streams keep `BridgeSplit` face active (`mask = 3` or `2`) underneath. Explicit `off` channels arrive as `valid_mask = 1, value = 0.0`. On release, disconnect, or expiry, extended targets (`33..49`) clear and direct Bridge face tracking resumes (`1 → 3` or `0 → 2`).
+
+---
+
 ## Bridge Connection Flow
 
 `BridgeSplit` and `DaemonLegacy536` share UDP port `9030` and the same discovery and peer-locking flow. Bridge operates as a single-client session, not a multi-client relay.
@@ -42,7 +94,7 @@ sequenceDiagram
     Note over PC: Locks peer IP:9030, generates 16-hex subscription id
 
     loop Every 1 s until ACK (and on each PXR_MODE)
-        PC->>HMD: PXR_SUB id=<16 hex> mask=<1..3>
+        PC->>HMD: PXR_SUB id=<16 hex> mask=<0..3>
     end
 
     HMD-->>PC: PXR_SUB_ACK id=<same> mask=<0..3> epoch=<16 hex>
@@ -115,11 +167,11 @@ A malformed `PXR_MODE` is discarded and clears previously recorded capabilities.
 The module only sends `PXR_SUB` after receiving a valid `PXR_MODE` (and never when `Bridge.Protocol` is pinned to `DaemonLegacy536`), because the legacy daemon treats any non-`POLO` response during heartbeats as a heartbeat failure.
 
 ```text
-PXR_SUB id=<16 lowercase hex> mask=<1|2|3>
+PXR_SUB id=<16 lowercase hex> mask=<0|1|2|3>
 PXR_SUB_ACK id=<same 16 hex> mask=<0|1|2|3> epoch=<16 lowercase hex>
 ```
 
-- **Mask bits:** `1` = eye, `2` = face, `3` = both. Requested mask is the intersection of VRCFT host channel grants and module config (`!DisableEyeTracking`, `!DisableFaceTracking`). If the requested mask is `0`, no tracking sources are started.
+- **Mask bits:** `1` = eye, `2` = face, `3` = both, `0` = face yielded while owning face only. The base requested mask is the intersection of VRCFT host channel grants and module config (`!DisableEyeTracking`, `!DisableFaceTracking`); if the base mask is `0`, no tracking sources are started. While active `MFR1` covers all 33 native mouth channels, the face bit (`2`) is temporarily cleared from the sent `PXR_SUB` mask (`3 → 1` or `2 → 0`) and restored on release/expiry.
 - **Retry cadence:** Before acknowledgement, `PXR_SUB` is resent every `1` second and on every `PXR_MODE` announcement. Subscription requests are idempotent.
 - **Acknowledgement validation:** Must be **exactly 61 bytes** matching the exact single-space grammar above, come from the locked peer, match the current `subscriptionId`, have an effective `mask` in `0..3` that is a subset of `requestedMask`, and carry a positive signed 64-bit `epoch` (`1..Int64.MaxValue`). Once subscribed, `epoch` cannot decrease, and `mask` cannot change while `epoch` stays the same.
 

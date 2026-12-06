@@ -89,6 +89,10 @@
     "SessionTimeoutMs": 2000,
     "HeaderProfile": null
   },
+  "Tongue": {
+    "Enabled": true,
+    "Port": 45682
+  },
   "EyeGain": {
     "LeftX": 1,
     "LeftY": 1,
@@ -160,11 +164,12 @@
 | `DisableFaceTracking` | 布尔 | `false` | `true` / `false` | 禁用面部表情输出 |
 | `Bridge` | 对象 | 见 [Bridge](#bridge) | — | 端口 `9030` 接收设置（PicoFacialBridge / PicoFacialDataDaemon） |
 | `Streaming` | 对象 | 见 [Streaming](#streaming) | — | 端口 `29765` 与 `29763` 接收设置（PICO Connect / Streaming Assistant） |
+| `Tongue` | 对象 | 见 [Tongue](#tongue) | — | 本机环回接收 PC Studio 整嘴扩展（`MFR1`）与兼容舌头（`TJR1`/`TJR2`）结果 |
 | `EyeGain` | 对象 | 各项均为 `1` | — | 左右眼视线与睁眼度倍率 |
 | `Stale` | 对象 | 见 [Stale](#stale) | — | 过期时限、超时保持或中性化策略、VRCFT 5 中性瞳孔直径 |
 | `AllowFallback` | 布尔 | `false` | `true` / `false` | 在 `Auto` 模式下，当前数据源不可用时是否整体切到另一数据源 |
 | `AutoSelectionWindowMs` | 整数 | `1500` | `100–60000` | `Auto` 模式下启动后优先等待 Bridge 的时长（ms） |
-| `LegacyExpressionCeiling` | 布尔 | `false` | `true` / `false` | 将表情输出上限设为 `0.99`（仅用于 SAFT 迁移近似，新安装无需开启） |
+| `LegacyExpressionCeiling` | 布尔 | `false` | `true` / `false` | 将原厂通道与旧 `TJR1`/`TJR2` 表情输出上限设为 `0.99`（`MFR1` 整嘴通道直接写入 `[0, 1]` 不受此限；仅用于 SAFT 迁移近似，新安装无需开启） |
 | `PostProcessing` | 对象 | 仅 `ChannelGain` 开启 | — | PC 端表情后处理规则，见 [PostProcessing](#postprocessing) |
 | `Migration` | 对象或 `null` | `null` | — | `UnifiedPicoConfigTool` 写入的迁移来源记录，运行时不读取 |
 
@@ -242,6 +247,19 @@
 | `Version` | 整数 | `0–65535` |
 
 任一字段缺失或越界时，整个 `HeaderProfile` 回退为 `null`（`29765` 回到默认宽松校验，`29763` 不受影响）。头部偏移定义见[协议参考](protocol_zh.md)。
+
+---
+
+## `Tongue`
+
+通过本机 IPv4 环回地址（`127.0.0.1`）接收 `PicoET PC Studio` 发出的嘴部扩展（`MFR1`，实验功能）与兼容舌头（`TJR1`/`TJR2`）结果。仅当 `Tongue.Enabled` 为 `true` 且 VRCFT 将面部输出权交给本模块时才开启监听。
+
+| 字段 | 类型 | 默认值 | 取值与回退 | 说明 |
+|---|---|---|---|---|
+| `Enabled` | 布尔 | `true` | `true` / `false` | 开启或关闭本机环回整嘴／舌部接收器 |
+| `Port` | 整数 | `45682` | `1–65535`；非法 → `45682` | 本机 IPv4 环回 UDP 端口，需与 PC Studio 输出端口一致 |
+
+PC 端结果始终在图像源时间起 `350 ms` 内强制过期，不受 `Stale.NeutralizeOnTimeout` 影响。逐通道路由（`curated`、`hybrid`、`model_only`、`custom`）在 PC Studio 界面中实时调整，不再通过 `UnifiedPicoModule.json` 配置（旧版 `Tongue.MouthMode` 与 `Tongue.HybridChannels` 键若保留会被安全忽略）。详见 [TONGUE_zh.md](../TONGUE_zh.md)。
 
 ---
 

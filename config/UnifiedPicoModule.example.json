@@ -18,6 +18,10 @@
     "SessionTimeoutMs": 2000,
     "HeaderProfile": null
   },
+  "Tongue": {
+    "Enabled": true,
+    "Port": 45682
+  },
   "EyeGain": {
     "LeftX": 1,
     "LeftY": 1,

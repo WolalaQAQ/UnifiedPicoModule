@@ -10,7 +10,7 @@
   <p>面向 VRCFaceTracking 的统一 PICO 眼动与面部追踪模块，一个 DLL 接入全部常见发送端。</p>
 
   <p>
-    <a href="https://github.com/WolalaQAQ/UnifiedPicoModule/releases"><img src="https://img.shields.io/badge/release-v0.4.1-blue?style=flat-square" alt="Release v0.4.1"></a>
+    <a href="https://github.com/WolalaQAQ/UnifiedPicoModule/releases"><img src="https://img.shields.io/badge/release-v0.5.0-blue?style=flat-square" alt="Release v0.5.0"></a>
     <img src="https://img.shields.io/badge/VRCFT-5.4.5%20%7C%206.0-green?style=flat-square" alt="VRCFT 5.4.5 | 6.0">
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=flat-square" alt="Windows 10/11">
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT License"></a>
@@ -35,7 +35,7 @@
 
 PICO 头显的眼动与面捕数据可以来自 PicoFacialBridge、PICO Connect、Streaming Assistant 或早期 PicoFacialDataDaemon，各自使用不同的 UDP 端口与数据格式。UnifiedPicoModule 兼容上述全部发送端，自动选择当前可用的来源，再通过单一通道输出到 VRCFaceTracking（VRCFT），不需要按发送端反复切换模块。
 
-当前版本为 `v0.4.1`（基于固定的 VRCFT 5.4.5 SDK 与 `.NET 10` 构建），同一份 DLL 同时支持 **VRCFaceTracking 5.4.5** 与 **Steam VRCFaceTracking 6.0.0.0**。
+当前版本为 `v0.5.0`（基于固定的 VRCFT 5.4.5 SDK 与 `.NET 10` 构建），同一份 DLL 同时支持 **VRCFaceTracking 5.4.5** 与 **VRCFT 6**。
 
 ## 支持的发送端
 
@@ -49,7 +49,7 @@ flowchart LR
     end
 
     M["UnifiedPicoModule<br/>自动选源 · 眼动解析 · 表情后处理"]
-    V["VRCFaceTracking<br/>5.4.5 / Steam 6.0"]
+    V["VRCFaceTracking<br/>5.4.5 / 6.0"]
     VRC["VRChat Avatar"]
 
     B --> M
@@ -71,12 +71,16 @@ flowchart LR
 - **普通模式：** PicoFacialBridge `0.3.0+`（无需安装头显端增强模块）。
 - **逐眼独立表情（`X` v1）：** PicoFacialBridge `0.4.0+` 搭配 [PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance) `2.2.0+`。
 - **高频独立时钟（`X` v2，左眼 / 右眼 / 嘴各自计时）：** PicoFacialBridge `0.5.0+` 搭配 PicoET-Enhance `2.3.0+`。
+- **PC 端嘴部扩展与舌部追踪（`MFR1`，实验功能）：** 搭配 [PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance) `2.9.0+` PC Studio，通过本机 IPv4 环回 UDP `127.0.0.1:45682`（`Tongue.Enabled`，默认 `true`）接收 50 通道整嘴与舌部结果。覆盖全部 33 个原厂嘴部通道时自动暂停 Bridge 原生面部订阅、保持 90 Hz 眼动不断流；仅部分通道时保留 Bridge 原厂下巴与嘴唇驱动。详见 [TONGUE_zh.md](TONGUE_zh.md)。
+
+> [!NOTE]
+> **嘴部扩展与舌部追踪目前仍为实验功能。** 暂无法确定默认模型在不同脸型与佩戴贴合度下的跨人泛化表现，非常欢迎大家体验后通过 [GitHub Issues](https://github.com/WolalaQAQ/PicoET-Enhance/issues) 或交流群多向我反馈；如果愿意用 PC Studio 的 **采集** 页录制素材并提供数据集帮助改进跨人泛化，更是万分感谢！
 
 无论使用哪种发送端，视线都由每只眼的 `EyeLookIn`、`EyeLookOut`、`EyeLookUp`、`EyeLookDown` 推算，睁眼度取 `1 - EyeBlink`；原生眼动包只用来读取实测瞳孔直径。
 
 ## 快速安装
 
-**环境要求：** Windows 10 或 11、VRCFaceTracking `5.4.5` 或 Steam VRCFaceTracking `6.0.0.0`、处于同一局域网的发送端，以及支持面捕的 VRChat Avatar。
+**环境要求：** Windows 10 或 11、VRCFaceTracking `5.4.5` 或 VRCFT `6.0`、处于同一局域网的发送端，以及支持面捕的 VRChat Avatar。
 
 1. **停用旧版 PICO 模块。** 在 VRCFT 模块列表中停用或卸载 `PicoFacialDataModule`、`PicoStreamingAssistantFTUDP`（SAFT）、`VRCFTPicoModule`（lonelyicer / pike 分支）等旧模块。它们会占用 `9030`、`29765`、`29763` 端口，仅关闭追踪开关不一定释放端口。
 2. **下载模块包。** 前往 [Releases](https://github.com/WolalaQAQ/UnifiedPicoModule/releases) 下载最新 ZIP，并对照随附的 `.sha256` 文件校验完整性；也可以按[从源码构建](#从源码构建)自行打包。
@@ -128,6 +132,7 @@ VRCFT 不需要一直留在前台。追踪运行期间，模块会让官方 VRCF
 | `Bridge.IP` | `null` | 自动发现失败、PC 装有 VPN / 虚拟网卡，或局域网有多台头显时，填入 PicoFacialBridge 界面显示的头显 IPv4 地址 |
 | `Source` | `"Auto"` | 设为 `"Bridge"` 或 `"Streaming"` 可固定单一数据源，且不再监听另一类端口 |
 | `DisableEyeTracking` / `DisableFaceTracking` | `false` | 按需关闭眼动或面捕（例如 PICO 眼追 + Cymple 嘴捕混搭时设 `DisableFaceTracking: true`）。配合 Bridge 时头显会同步停发对应通道 |
+| `Tongue.Enabled` / `Tongue.Port` | `true` / `45682` | 当本模块拥有面部输出权时，从 IPv4 环回地址接收 PC Studio 的整嘴扩展结果（`MFR1`）或兼容舌头结果（`TJR1`/`TJR2`） |
 | `EyeGain` | 均为 `1` | 分别调整左右眼视线（`LeftX`、`LeftY`、`RightX`、`RightY`）与睁眼度（`LeftOpenness`、`RightOpenness`）倍率，范围 `0–10` |
 | `AllowFallback` | `false` | 在 `Auto` 模式下设为 `true`，可在当前数据源中断时自动切到另一数据源 |
 | `Stale.NeutralizeOnTimeout` | `false` | 默认在数据超时后保留上一帧视线、眼睑、瞳孔和表情；设为 `true` 后，超过 `Stale.EyeMs` / `Stale.FaceMs`（默认 `250` ms）会恢复中性值 |
@@ -196,7 +201,7 @@ VRCFT 不需要一直留在前台。追踪运行期间，模块会让官方 VRCF
 ### 兼容性与验证范围
 
 - **VRCFaceTracking 5.4.5（PICO 4 Pro）：** 已实机验证 PicoFacialBridge `0.5.0` + PicoET-Enhance `2.3.0`（`X` v2，包含 Virtual Desktop 下 Cymple 嘴捕 + PICO 眼追混搭、纯眼动与眼面同开）、PicoFacialBridge `0.3.0+`（`BridgeSplit`）以及 PICO Connect `10.6.6`（`faceTrackingTransferProtocol=2`，端口 `29765`，约 72 Hz）。最终到达 VRChat 的 OSC 速率取决于 VRCFT 宿主，参见 [90 Hz 链路实测吞吐](https://github.com/WolalaQAQ/PicoET-Enhance/blob/main/README_zh.md#90-hz-链路实测吞吐) 与 [VRCFT-Enhance](https://github.com/WolalaQAQ/VRCFT-Enhance)。
-- **Steam VRCFaceTracking 6.0.0.0（Build `26384174`，提交 `3d36379`）：** 已通过隔离组件测试，覆盖模块加载、原生脸部 blob、旧 Avatar 参数与瞳孔编码。无实测瞳孔时，VRCFT 6 会收到 `0`（SDK 的无测量标记，避免正数占位值被误判为缩瞳），VRCFT 5 则继续使用 `Stale.NeutralPupilMillimeters`。真实 Cymple + VRCFT 6 混搭、VRCFT 6 完整 Avatar 渲染、单眼质量失效（`state = 0`）以及长时间连续运行尚未实测。
+- **VRCFT 6（`6.0.0.0`，提交 `3d36379`）：** 已通过隔离组件测试，覆盖模块加载、原生脸部 blob、旧 Avatar 参数与瞳孔编码。无实测瞳孔时，VRCFT 6 会收到 `0`（SDK 的无测量标记，避免正数占位值被误判为缩瞳），VRCFT 5 则继续使用 `Stale.NeutralPupilMillimeters`。真实 Cymple + VRCFT 6 混搭、VRCFT 6 完整 Avatar 渲染、单眼质量失效（`state = 0`）以及长时间连续运行尚未实测。
 
 ### 网络安全与隐私
 
@@ -240,7 +245,7 @@ git -C .sdk/source/VRCFaceTracking switch --detach 7add14873e398c4095d06913cdeee
 | **[PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance)** | PICO 4 Pro 真实瞳孔、左右眼独立表情、90/90 Hz 追踪、头显端后处理调节与局域网相机广播 |
 | **[PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge)** | 免 Root 的头显端眼追面捕 UDP 发送端，支持按需订阅通道 |
 | **[UnifiedPicoModule](https://github.com/WolalaQAQ/UnifiedPicoModule)** | PC 端统一 VRCFaceTracking 接收模块 *（本仓库）* |
-| **[VRCFT-Enhance](https://github.com/WolalaQAQ/VRCFT-Enhance)** | 适用于 VRCFaceTracking 5.4.5 与 Steam 6.0 的低延迟轮询与完整快照补丁 |
+| **[VRCFT-Enhance](https://github.com/WolalaQAQ/VRCFT-Enhance)** | 适用于 VRCFaceTracking 5.4.5 与 VRCFT 6 的低延迟轮询与完整快照补丁 |
 | **[PicoRegionSwitch](https://github.com/WolalaQAQ/PicoRegionSwitch)** | PICO 4 Pro 离线国区 / 全球区应用切换与双区数据隔离 |
 | **[PicoUSB-Quiet](https://github.com/WolalaQAQ/PicoUSB-Quiet)** | 消除 PICO 扩展坞 USB 重连时的退出应用弹窗与确认框闪烁 |
 

@@ -18,6 +18,12 @@ Copyright (c) 2026 UnifiedPicoModule contributors
 
 ## 参考来源
 
+### PC舌头整合
+
+开发版TJR1／TJR2接收器替换[Rulez777的PR #1](https://github.com/WolalaQAQ/UnifiedPicoModule/pull/1)中的头显接收方案，审阅版本为`f91d18d46e5661ea9e205eee9d854d965c4c99bc`。环回线格式、源年龄状态机及生命周期测试为本项目实现，未复制旧`Sdk/TongueReceiver.cs`或TNG2订阅。配套PicoET-Enhance PC App在其仓库记录模型及代码归因。
+
+扩展舌头通道借鉴UndefinedSignal以MIT许可分享的[MouthLink贡献](https://github.com/WolalaQAQ/PicoET-Enhance/issues/5)。TJR2及扩展SDK所有权／生命周期处理为独立实现，没有将其原生ORT绑定、图像缩放器或相机传输复制进模块。
+
 本项目采用独立实现，不复制 SAFT 与 lonelyicer 中许可不明的代码，也不通过改名、翻译或 AI 改写规避许可要求。SAFT 与 lonelyicer 的实现和图片均未纳入本项目。改名、翻译或 AI 改写不构成授权。
 
 本节的判断仅针对所核查的快照，并不断言相关作者从未通过其他渠道授予许可。
@@ -138,7 +144,7 @@ SOFTWARE.
 - 作者：benaclejames
 - 仓库：https://github.com/benaclejames/VRCFaceTracking
 - 开发基线：[`7add14873e398c4095d06913cdeee7a01fc43fab`](https://github.com/benaclejames/VRCFaceTracking/tree/7add14873e398c4095d06913cdeee7a01fc43fab)，net10.0，AssemblyVersion 5.4.5.0
-- 兼容测试目标：Steam 6.0.0.0、提交 [`3d36379253d26961560d84acecd01d509aea467a`](https://github.com/benaclejames/VRCFaceTracking/tree/3d36379253d26961560d84acecd01d509aea467a)，同为 Apache-2.0；不分发宿主 DLL。
+- 兼容测试目标：VRCFT 6.0.0.0、提交 [`3d36379253d26961560d84acecd01d509aea467a`](https://github.com/benaclejames/VRCFaceTracking/tree/3d36379253d26961560d84acecd01d509aea467a)，同为 Apache-2.0；不分发宿主 DLL。
 - 许可证：Apache-2.0，见[固定提交的 LICENSE](https://github.com/benaclejames/VRCFaceTracking/blob/7add14873e398c4095d06913cdeee7a01fc43fab/LICENSE) 与 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 - 版权声明：许可证的版权附录为 Copyright 2024 benaclejames
 - 用途：引用 SDK / Core 的接口。
@@ -160,7 +166,7 @@ AssemblyVersion 不能替代源码提交的固定版本，也不代表所有同�
 - 源码仓库：[dotnet/dotnet 固定提交](https://github.com/dotnet/dotnet/tree/fad253f51b461736dfd3cd9c15977bb7493becef)
 - 依赖：net10 目标依赖 `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.1
 
-模块工程以 `PrivateAssets=all` 引用该包。`PrivateAssets` 是依赖传递的设置，并不保证相关文件不会被复制，也不是许可证。模块包按文件白名单打包，不包含 logging 或其他 NuGet DLL，所需的运行时依赖由宿主提供；官方 VRCFT 5.4.5 已有真人验证，Steam 6 已有隔离组件验证。如改为分发这些组件，须另行核对版权、许可证与附件。Microsoft 的版权不归本项目所有。
+模块工程以 `PrivateAssets=all` 引用该包。`PrivateAssets` 是依赖传递的设置，并不保证相关文件不会被复制，也不是许可证。模块包按文件白名单打包，不包含 logging 或其他 NuGet DLL，所需的运行时依赖由宿主提供；官方 VRCFT 5.4.5 已有真人验证，VRCFT 6 已有隔离组件验证。如改为分发这些组件，须另行核对版权、许可证与附件。Microsoft 的版权不归本项目所有。
 
 ## 资源与后续更新
 

@@ -2,6 +2,22 @@
 
 English | [简体中文](CHANGELOG_zh.md)
 
+## [0.5.0] - 2026-12-06
+
+### Features
+- **PC-side extended whole-mouth & tongue reception (`MFR1`, Experimental)**: Graduates the `v0.5.0-beta.1` receiver onto `main`, pairing with **`PicoET-Enhance v2.9.0+`**. Receives 50-channel whole-mouth and tongue tracking outputs (including tongue out, left, right, up, down, roll, and finer lip/cheek blendshapes) from `PicoET PC Studio` over IPv4 loopback UDP (`127.0.0.1:45682`, configurable via `Tongue.Enabled` and `Tongue.Port`), while retaining `TJR1` / `TJR2` tongue-only compatibility.
+- **Seamless handover with native Bridge tracking**: When `PicoET PC Studio` actively sends `MFR1` frames covering all 33 native mouth channels, the module automatically pauses `PicoFacialBridge` face demand (`PXR_SUB` mask `3 → 1`) while keeping 90 Hz eye tracking uninterrupted; when PC Studio stops or times out, native Bridge face tracking resumes automatically.
+- **Partial-channel safety**: If `MFR1` supplies only a subset of channels (such as a 6-channel tongue-only personal model or during a headset native-label dropout), only the active channels are overwritten while native Bridge jaw and lip tracking stays intact.
+- **VRCFT 5.4.5 & VRCFT 6 compatible**: Ships as a single DLL preserving the validated VRCFT 6 pupil write-boundary behavior from `v0.4.1`.
+
+### Design Rationale
+- **Live routing stays in PC Studio**: Hybrid vs. Model-Only presets and per-channel source switches are controlled directly in `PicoET PC Studio`, so you can adjust routing live without editing module JSON or restarting VRCFaceTracking. Standard `PicoFacialBridge → UnifiedPicoModule` users require no configuration changes.
+
+### Notes & Caveats
+- **Experimental feature — feedback & datasets welcome**: Extended whole-mouth and tongue tracking paired with `PicoET-Enhance v2.9.0+` PC Studio is still experimental, and cross-person generalization cannot yet be confirmed. Feedback via [GitHub Issues](https://github.com/WolalaQAQ/PicoET-Enhance/issues) or the community group is warmly welcome—and sharing a recorded dataset captured in PC Studio to help improve cross-user generalization would be deeply appreciated!
+- **Pairing & defaults**: `Tongue.Enabled` defaults to `true` on `127.0.0.1:45682`. When `DisableFaceTracking` is `true` (such as PICO eyes + Cymple mouth), no tongue socket is opened and no external mouth channels are written.
+- **Legacy config keys tolerated**: `Tongue.MouthMode` and `Tongue.HybridChannels` are no longer needed and are safely ignored if present in existing JSON files.
+
 ## [0.4.1] - 2026-11-05
 
 ### Features

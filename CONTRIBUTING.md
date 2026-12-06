@@ -70,7 +70,7 @@ In your PR or commit description:
 
 - [ ] Clean-room rule followed; `THIRD_PARTY_NOTICES*.md` updated if new protocol references were consulted
 - [ ] `./tools/build.ps1 -Configuration Release` succeeds with zero warnings
-- [ ] `pwsh -NoProfile -File tools/test-compatibility.ps1` passes for both VRCFT 5.4.5 and Steam VRCFT 6
+- [ ] `pwsh -NoProfile -File tools/test-compatibility.ps1` passes for both VRCFT 5.4.5 and VRCFT 6
 - [ ] `config/UnifiedPicoModule.example.json` regenerated if defaults changed
 - [ ] English and Chinese docs updated together
 - [ ] Verified vs. unverified scope stated accurately in the PR description

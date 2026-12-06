@@ -68,7 +68,7 @@ git -C .sdk/source/VRCFaceTracking switch --detach 7add14873e398c4095d06913cdeee
 
 ## 运行宿主兼容测试
 
-兼容测试套件将同一份按 5.4.5 SDK 编译的 `UnifiedPicoModule.dll` 加载到两个独立隔离进程——官方 VRCFT 5.4.5 与 Steam VRCFT 6（`3d36379253d26961560d84acecd01d509aea467a`）——检验解码器、管线、IPC 与 OSC 输出，不接触 GUI、正式追踪端口或用户配置。
+兼容测试套件将同一份按 5.4.5 SDK 编译的 `UnifiedPicoModule.dll` 加载到两个独立隔离进程——官方 VRCFT 5.4.5 与 VRCFT 6（`3d36379253d26961560d84acecd01d509aea467a`）——检验解码器、管线、IPC 与 OSC 输出，不接触 GUI、正式追踪端口或用户配置。
 
 ```powershell
 git clone https://github.com/benaclejames/VRCFaceTracking.git .sdk/compat/source/vrcft6-steam
@@ -136,7 +136,7 @@ dotnet tools/ConfigTool/bin/Release/net10.0/UnifiedPicoConfigTool.dll defaults <
 | 字段 | 当前值与作用 |
 |---|---|
 | `ModuleId` | `8322e16d-c38b-42f0-8d35-68f27227b442`（决定 `CustomLibs` 下的安装目录名） |
-| `Version` | `0.4.1`（必须与 `UnifiedPicoModule.csproj` 及 Git 标签一致） |
+| `Version` | `0.5.0`（必须与 `UnifiedPicoModule.csproj` 及 Git 标签一致） |
 | `ModuleName` | `Unified PICO Face Tracking` |
 | `ModuleDescription` / `UsageInstructions` | VRCFT 模块注册表中显示的说明文字 |
 | `DownloadUrl` | 空字符串 `""` |
@@ -190,6 +190,10 @@ flowchart LR
 - **单一写入边界：** `UnifiedPicoTrackingModule.Write` 是唯一写入 `UnifiedTracking.Data` 的位置，且只写入本模块拥有的通道（`ownsEye`、`ownsFace`），不覆写混搭模式下其他模块的通道。
 - **非阻塞采集：** UDP 轮询在独立后台线程运行并发布不可变 `SourceSnapshot`。`Update()` 读取最新快照、计算输出、写入 SDK、每 5 秒输出状态日志，并在末尾休眠 `2 ms`。
 
+### PC 端整嘴／舌部接收测试
+
+准备好固定版本 SDK 后，运行 `./tools/test-tongue.ps1`。它会在临时环回端口上验证生产 `MFR1`／`TJR1`／`TJR2` 接收器、部分通道保护、Bridge 面部订阅退订／恢复与 SDK 写入所有权，无需启动 VRCFT。跨语言线格式验证（`tools/test-mouth-wire.py`、`tools/test-tongue-wire.py`）见 [TONGUE_zh.md](../TONGUE_zh.md)。
+
 ---
 
 ## 发布流程
@@ -206,8 +210,8 @@ flowchart LR
 6. 提交、推送后，创建并推送带注释的 SemVer 标签（`vMAJOR.MINOR.PATCH`，可附 `-prerelease`，不接受 `+build` 元数据与前导零）：
 
 ```powershell
-git tag -a v0.4.1 -m "UnifiedPicoModule 0.4.1"
-git push origin v0.4.1
+git tag -a v0.5.0 -m "UnifiedPicoModule 0.5.0"
+git push origin v0.5.0
 ```
 
 ### CI 流水线概览
@@ -215,7 +219,7 @@ git push origin v0.4.1
 1. **`build` 任务（`windows-latest`，`contents: read`）：**
    - 校验标签格式及与 `module.json`、`UnifiedPicoModule.csproj` 版本的一致性。
    - 检出固定 VRCFT 5.4.5 源码（`VRCFT_COMMIT`）并执行 `./tools/package.ps1`。
-   - 检出固定 Steam VRCFT 6 源码，对刚构建的 DLL 运行 `./tools/test-compatibility.ps1`。
+   - 检出固定 VRCFT 6 源码，对刚构建的 DLL 运行 `./tools/test-compatibility.ps1`。
    - 审计 ZIP 内容：拦截禁用路径（`agents`、`archive`、`private`、`.sdk`、`bin`、`obj`、`migration`、`current-settings`）、禁用扩展名（`.log`、`.pcap`、`.pcapng`、`.har`、`.pdb`）、除 `UnifiedPicoModule.dll` 外的其他 DLL、非空的 `Bridge.IP` / `Streaming.IP` / `Migration`，以及 `PostProcessing` 下除 `ChannelGain` 外任何 `Enabled = true` 的规则。
    - 生成无时间戳的 `UnifiedPicoModule-<version>.zip` 与 `.zip.sha256` 并上传为工作流产物（保留 14 天）。
 2. **`publish` 任务（`ubuntu-latest`，`contents: write`）：**

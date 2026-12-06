@@ -14,6 +14,7 @@
     <img src="https://img.shields.io/badge/VRCFT-5.4.5%20%7C%206.0-green?style=flat-square" alt="VRCFT 5.4.5 | 6.0">
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=flat-square" alt="Windows 10/11">
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT License"></a>
+    <a href="https://wolalaqaq.github.io/PicoEnhance/"><img src="https://img.shields.io/badge/Suite-PicoEnhance-0A24FF?style=flat-square" alt="PicoEnhance"></a>
   </p>
 
   <p><a href="README.md">English</a> | <strong>简体中文</strong></p>
@@ -270,3 +271,7 @@ git -C .sdk/source/VRCFaceTracking switch --detach 7add14873e398c4095d06913cdeee
 ## 许可证
 
 本仓库的原创代码与文档采用 [MIT](LICENSE) 许可证。所引用的 VRCFaceTracking SDK / Core 仍采用 Apache-2.0 许可证，本项目不分发其 DLL。文中出现的 PICO、VRCFaceTracking 等名称仅用于指明互操作对象，不代表官方认可或赞助。
+
+---
+
+属于 **[PicoEnhance](https://wolalaqaq.github.io/PicoEnhance/)** 开源增强套件（[GitHub](https://github.com/WolalaQAQ/PicoEnhance)）。

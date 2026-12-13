@@ -96,6 +96,12 @@ jobs:
           ./tools/test-tongue.ps1 -ArtifactsPath artifacts/tongue-check
           if ($LASTEXITCODE -ne 0) { throw 'Mouth/tongue receiver checks failed.' }
 
+      - name: Verify Bridge TCP transport
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./tools/test-bridge-tcp.ps1 -ArtifactsPath artifacts/bridge-tcp-check
+          if ($LASTEXITCODE -ne 0) { throw 'Bridge TCP transport checks failed.' }
+
       - name: Prepare public release assets
         run: |
           $ErrorActionPreference = 'Stop'

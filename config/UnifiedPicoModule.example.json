@@ -4,7 +4,9 @@
   "DisableEyeTracking": false,
   "DisableFaceTracking": false,
   "Bridge": {
+    "Transport": "Udp",
     "IP": null,
+    "Port": null,
     "ListenAddress": "0.0.0.0",
     "Protocol": null,
     "ReconnectMs": 2000,

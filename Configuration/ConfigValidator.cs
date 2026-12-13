@@ -19,12 +19,17 @@ public static class ConfigValidator
         config.Bridge ??= new(); config.Streaming ??= new(); config.Stale ??= new(); config.EyeGain ??= new(); config.PostProcessing ??= new();
         config.Tongue ??= new();
         config.Tongue.Port = Integer(config.Tongue.Port, 1, 65535, 45682, "Tongue.Port", log);
+        if (!Enum.IsDefined(config.Bridge.Transport)) { log($"Bridge.Transport={config.Bridge.Transport} 未知；使用 Udp。"); config.Bridge.Transport = BridgeTransport.Udp; }
         config.Bridge.IP = Address(config.Bridge.IP, null, "Bridge.IP", log);
+        if (config.Bridge.Port is { } bridgePort)
+            config.Bridge.Port = Integer(bridgePort, 1, 65535, config.Bridge.Transport == BridgeTransport.Tcp ? 19030 : 9030, "Bridge.Port", log);
         config.Streaming.IP = Address(config.Streaming.IP, null, "Streaming.IP", log);
         config.Bridge.ListenAddress = Address(config.Bridge.ListenAddress, "0.0.0.0", "Bridge.ListenAddress", log)!;
         config.Streaming.ListenAddress = Address(config.Streaming.ListenAddress, "0.0.0.0", "Streaming.ListenAddress", log)!;
         if (config.Bridge.Protocol is not null and not (InputProtocol.BridgeSplit or InputProtocol.DaemonLegacy536))
         { log($"Bridge.Protocol={config.Bridge.Protocol} 不适用于 Bridge；使用自动识别。"); config.Bridge.Protocol = null; }
+        if (config.Bridge.Transport == BridgeTransport.Tcp && config.Bridge.Protocol == InputProtocol.DaemonLegacy536)
+        { log("Bridge.Protocol=DaemonLegacy536 不适用于 TCP 传输；使用 BridgeSplit 自动识别。"); config.Bridge.Protocol = null; }
         if (config.Streaming.Protocol is not null and not (InputProtocol.StreamingHeader16 or InputProtocol.StreamingBodyOnly))
         { log($"Streaming.Protocol={config.Streaming.Protocol} 不适用于串流；使用自动识别。"); config.Streaming.Protocol = null; }
         config.Bridge.ReconnectMs = Integer(config.Bridge.ReconnectMs, 100, 60000, 2000, "Bridge.ReconnectMs", log);

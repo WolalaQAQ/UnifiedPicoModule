@@ -78,7 +78,7 @@
 
 ## Bridge 连接流程
 
-`BridgeSplit` 与 `DaemonLegacy536` 共用 UDP `9030` 端口以及同一套发现和对端锁定逻辑。Bridge 为单客户端会话，不是多端转发中继。
+`BridgeSplit` 与 `DaemonLegacy536` 共用 UDP `9030` 端口以及同一套发现和对端锁定逻辑。`BridgeSplit` 同时支持带长度前缀的 TCP 流（`Bridge.Transport = "Tcp"`，默认 `127.0.0.1:19030`，配合 `adb -d forward tcp:19030 tcp:19030` 使用）：双向的每个控制包与追踪包前均加 2 字节无符号小端长度前缀（合法范围 `1–4096` 字节，超界立即关闭连接）。TCP 建连后模块立即发送 `DISCOVER_DAEMON`，在头显端 5 秒未订阅超时内完成 `PXR_MODE` → `PXR_SUB` → `PXR_SUB_ACK` 握手。Bridge 为单客户端会话，不是多端转发中继。
 
 ```mermaid
 sequenceDiagram

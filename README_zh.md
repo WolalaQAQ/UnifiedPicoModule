@@ -61,7 +61,7 @@ flowchart LR
 
 | 发送端 | UDP 端口 | 眼动追踪 | 面部表情 | 说明 |
 |---|---|---|---|---|
-| **[PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge)** *（推荐）* | `9030` | 视线与眼睑由表情推算；`E` 包提供实测瞳孔直径 | 支持 | 支持按需订阅通道及逐眼独立 `X` 包 |
+| **[PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge)** *（推荐）* | UDP `9030` 或 TCP `19030` | 视线与眼睑由表情推算；`E` 包提供实测瞳孔直径 | 支持 | 支持按需订阅通道、逐眼独立 `X` 包与回环 TCP（`adb forward`） |
 | **PICO Connect**（legacy 面捕协议） | `29765` | 视线与眼睑由表情推算 | 支持 | 运行在本机 PC（`StreamingHeader16`） |
 | **Streaming Assistant** / 无头串流格式 | `29763` | 视线与眼睑由表情推算 | 支持 | 固定 892 字节 UDP 负载（`StreamingBodyOnly`） |
 | **PicoFacialDataDaemon**（536 字节旧格式） | `9030` | 视线与眼睑由表情推算；有效时提供实测瞳孔直径 | 支持 | 无远端通道订阅（`DaemonLegacy536`） |
@@ -129,7 +129,8 @@ VRCFT 不需要一直留在前台。追踪运行期间，模块会让官方 VRCF
 
 | 字段 | 默认值 | 什么时候需要修改 |
 |---|---|---|
-| `Bridge.IP` | `null` | 自动发现失败、PC 装有 VPN / 虚拟网卡，或局域网有多台头显时，填入 PicoFacialBridge 界面显示的头显 IPv4 地址 |
+| `Bridge.Transport` / `Bridge.Port` | `"Udp"` / `null` | 设为 `"Tcp"` 可通过 `adb -d forward tcp:19030 tcp:19030` 使用本机回环 TCP 连接（默认 `127.0.0.1:19030`；按需通过 `Port` 覆盖默认端口） |
+| `Bridge.IP` | `null` | UDP 自动发现失败、PC 装有 VPN / 虚拟网卡，或局域网有多台头显时，填入 PicoFacialBridge 界面显示的头显 IPv4 地址；TCP 模式下默认为 `127.0.0.1` |
 | `Source` | `"Auto"` | 设为 `"Bridge"` 或 `"Streaming"` 可固定单一数据源，且不再监听另一类端口 |
 | `DisableEyeTracking` / `DisableFaceTracking` | `false` | 按需关闭眼动或面捕（例如 PICO 眼追 + Cymple 嘴捕混搭时设 `DisableFaceTracking: true`）。配合 Bridge 时头显会同步停发对应通道 |
 | `Tongue.Enabled` / `Tongue.Port` | `true` / `45682` | 当本模块拥有面部输出权时，从 IPv4 环回地址接收 PC Studio 的整嘴扩展结果（`MFR1`）或兼容舌头结果（`TJR1`/`TJR2`） |

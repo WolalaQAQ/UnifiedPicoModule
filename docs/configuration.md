@@ -36,7 +36,23 @@ A clean default copy is also checked into the repository at [`config/UnifiedPico
 }
 ```
 
-### 2. PICO Eye Tracking Only (e.g., Mixed with Cymple Mouth Tracking)
+### 2. Connect to PicoFacialBridge over USB (`adb forward` Loopback TCP)
+
+When PC and headset cannot reach each other on LAN, enable **USB only (ADB)** in PicoFacialBridge, run `adb -d forward tcp:19030 tcp:19030` on the PC, and configure TCP mode:
+
+```json
+{
+  "ConfigVersion": 1,
+  "Source": "Bridge",
+  "Bridge": {
+    "Transport": "Tcp"
+  }
+}
+```
+
+In `Tcp` mode, `Bridge.IP` defaults to `127.0.0.1` and `Bridge.Port` defaults to `19030`. Re-run `adb -d forward tcp:19030 tcp:19030` after physically reconnecting the USB cable if the forward rule disappears.
+
+### 3. PICO Eye Tracking Only (e.g., Mixed with Cymple Mouth Tracking)
 
 ```json
 {
@@ -49,7 +65,7 @@ A clean default copy is also checked into the repository at [`config/UnifiedPico
 
 When using `BridgeSplit`, the module subscribes only to eye channels so the headset skips mouth inference. Blink and eye expressions are still included, so eyelids keep working.
 
-### 3. Reset Avatar to Neutral When Tracking Stops
+### 4. Reset Avatar to Neutral When Tracking Stops
 
 ```json
 {
@@ -75,7 +91,9 @@ When using `BridgeSplit`, the module subscribes only to eye channels so the head
   "DisableEyeTracking": false,
   "DisableFaceTracking": false,
   "Bridge": {
+    "Transport": "Udp",
     "IP": null,
+    "Port": null,
     "ListenAddress": "0.0.0.0",
     "Protocol": null,
     "ReconnectMs": 2000,
@@ -195,15 +213,19 @@ With `BridgeSplit`, these toggles are sent in the `PXR_SUB` subscription request
 
 ## `Bridge`
 
-Handles PicoFacialBridge (`BridgeSplit`) and PicoFacialDataDaemon (`DaemonLegacy536`) on fixed UDP port `9030`.
+Handles PicoFacialBridge (`BridgeSplit`) over LAN UDP (default port `9030`) or loopback TCP (default `127.0.0.1:19030`, e.g., via `adb forward`), and PicoFacialDataDaemon (`DaemonLegacy536`) over UDP.
 
 | Key | Type | Default | Valid Values & Fallback | What It Does |
 |---|---|---|---|---|
-| `IP` | string or `null` | `null` | Unicast IPv4 literal (not `0.0.0.0`); invalid → `null` | Target headset IP. `null` enables LAN multicast discovery |
-| `ListenAddress` | string | `"0.0.0.0"` | Non-multicast, non-broadcast IPv4; invalid → `"0.0.0.0"` | Local interface to bind |
-| `Protocol` | string enum or `null` | `null` | `"BridgeSplit"`, `"DaemonLegacy536"`, or `null`; invalid → `null` | Pins a specific protocol; `null` detects from the first valid packet |
-| `ReconnectMs` | integer | `2000` | `100–60000`; out-of-range → `2000` | Discovery retry interval (ms) while unconnected, and reply acceptance window (minimum 1 s) |
-| `ControlTimeoutMs` | integer | `30000` | `1000–120000`; out-of-range → `30000` | Silence timeout (ms) with no control or data packets before dropping the peer and rediscovering |
+| `Transport` | string enum | `"Udp"` | `"Udp"`, `"Tcp"`; invalid → `"Udp"` | Selects LAN UDP datagrams or framed TCP stream (`[uint16 LE len][payload]`, `BridgeSplit` only) |
+| `IP` | string or `null` | `null` | Unicast IPv4 literal (not `0.0.0.0`); invalid → `null` | Target Bridge IP. In `Udp` mode, `null` enables LAN multicast discovery; in `Tcp` mode, `null` defaults to `127.0.0.1` |
+| `Port` | integer or `null` | `null` | `1–65535` or `null`; out-of-range → `9030` (`Udp`) / `19030` (`Tcp`) | Optional port override; `null` uses `9030` in `Udp` mode and `19030` in `Tcp` mode |
+| `ListenAddress` | string | `"0.0.0.0"` | Non-multicast, non-broadcast IPv4; invalid → `"0.0.0.0"` | Local interface to bind (`Udp` mode only; unused in `Tcp` mode) |
+| `Protocol` | string enum or `null` | `null` | `"BridgeSplit"`, `"DaemonLegacy536"` (`Udp` only), or `null`; invalid → `null` | Pins a specific protocol; `null` detects from the first valid packet (`Tcp` mode uses `BridgeSplit` only) |
+| `ReconnectMs` | integer | `2000` | `100–60000`; out-of-range → `2000` | Discovery/TCP reconnect retry interval (ms) while unconnected, and UDP reply acceptance window (minimum 1 s) |
+| `ControlTimeoutMs` | integer | `30000` | `1000–120000`; out-of-range → `30000` | Silence timeout (ms) with no control or data packets before dropping the peer and reconnecting |
+
+- **TCP mode (`Transport: "Tcp"`):** Connects as a pure TCP client to `<Bridge.IP ?? 127.0.0.1>:<Bridge.Port ?? 19030>` using `TCP_NODELAY`, exchanges the exact same `BridgeSplit` control and tracking payloads framed with a 2-byte unsigned little-endian length prefix (`1–4096` bytes), and sends `STOP` with a graceful shutdown on teardown. It contains no ADB or USB device logic; when `adb forward` closes the socket immediately because Bridge has not started yet, it retries every `ReconnectMs`.
 
 - **Auto-discovery (`IP: null`):** Sends `DISCOVER_DAEMON` to `239.255.255.250:9030` across active, multicast-capable Ethernet and Wi-Fi adapters, skipping adapters whose names match VPN, virtual machine, or tunnel keywords (`virtual`, `vpn`, `tunnel`, `wireguard`, `zerotier`, `tailscale`, `tap-`, `hyper-v`, `vmware`, `virtualbox`). Replies are accepted only from the same subnet as a discovery adapter (excluding local PC addresses).
 - **Pinned IP (`IP` set):** Sends discovery via unicast directly to that address, accepts packets only from that IP on port `9030`, and bypasses the subnet check.

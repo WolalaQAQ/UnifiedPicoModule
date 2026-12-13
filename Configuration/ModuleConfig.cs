@@ -26,7 +26,9 @@ public sealed class TongueSettings
 }
 public sealed class BridgeSettings
 {
+    public BridgeTransport Transport { get; set; } = BridgeTransport.Udp;
     public string? IP { get; set; }
+    public int? Port { get; set; }
     public string ListenAddress { get; set; } = "0.0.0.0";
     public InputProtocol? Protocol { get; set; }
     public int ReconnectMs { get; set; } = 2000;

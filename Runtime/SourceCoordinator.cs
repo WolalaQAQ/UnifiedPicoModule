@@ -19,8 +19,17 @@ public sealed class SourceCoordinator : IDisposable
     {
         this.config = config; this.log = log;
         if (config.DisableEyeTracking && config.DisableFaceTracking) return;
-        if (config.Source != SourceSelection.Streaming) sources.Add(new BridgeUdpSource(config.Bridge, log,
-            !config.DisableEyeTracking, !config.DisableFaceTracking));
+        if (config.Source != SourceSelection.Streaming)
+        {
+            if (config.Bridge.Transport == BridgeTransport.Tcp)
+                sources.Add(new BridgeTcpSource(config.Bridge, log, !config.DisableEyeTracking, !config.DisableFaceTracking));
+            else
+            {
+                int port = config.Bridge.Port ?? BridgeUdpSource.Port;
+                sources.Add(new BridgeUdpSource(config.Bridge, log, !config.DisableEyeTracking, !config.DisableFaceTracking,
+                    listenPort: port, peerPort: port));
+            }
+        }
         if (config.Source != SourceSelection.Bridge)
         {
             StreamingHeaderProfile? profile = null;
@@ -83,7 +92,7 @@ public sealed class SourceCoordinator : IDisposable
     public void SetExternalMouthActive(bool active)
     {
         foreach (var source in sources)
-            if (source is BridgeUdpSource bridge) bridge.SetExternalMouthActive(active);
+            if (source is IBridgeTrackingSource bridge) bridge.SetExternalMouthActive(active);
     }
     public void Dispose()
     {

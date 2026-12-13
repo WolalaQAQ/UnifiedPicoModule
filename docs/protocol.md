@@ -78,7 +78,7 @@ For `state = 0`, at least one mask bit must be set; every supported value must b
 
 ## Bridge Connection Flow
 
-`BridgeSplit` and `DaemonLegacy536` share UDP port `9030` and the same discovery and peer-locking flow. Bridge operates as a single-client session, not a multi-client relay.
+`BridgeSplit` and `DaemonLegacy536` share UDP port `9030` and the same discovery and peer-locking flow. `BridgeSplit` also supports a framed TCP stream (`Bridge.Transport = "Tcp"`, default `127.0.0.1:19030`, intended for `adb -d forward tcp:19030 tcp:19030`): every control and tracking payload in both directions is prefixed with a 2-byte unsigned little-endian length (`1–4096` bytes; lengths outside this range close the stream). Immediately after connecting over TCP, the module sends `DISCOVER_DAEMON` and completes `PXR_MODE` → `PXR_SUB` → `PXR_SUB_ACK` within the headset's 5-second unsubscribed window. Bridge operates as a single-client session, not a multi-client relay.
 
 ```mermaid
 sequenceDiagram

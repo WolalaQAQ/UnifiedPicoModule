@@ -7,7 +7,7 @@ using UnifiedPicoModule.Protocol;
 
 namespace UnifiedPicoModule.Transport;
 
-public sealed class BridgeUdpSource : UdpTrackingSource
+public sealed class BridgeUdpSource : UdpTrackingSource, IBridgeTrackingSource
 {
     public const int Port = 9030;
     private static readonly IPAddress Multicast = IPAddress.Parse("239.255.255.250");

@@ -36,7 +36,23 @@
 }
 ```
 
-### 2. 仅 PICO 眼动追踪（例如 PICO 眼追 + Cymple 嘴捕混搭）
+### 2. 通过 USB（`adb forward` 回环 TCP）连接 PicoFacialBridge
+
+当 PC 与头显无法在局域网互通时，在头显端 PicoFacialBridge 打开**仅 USB（ADB）**并启动，在 PC 执行 `adb -d forward tcp:19030 tcp:19030`，然后启用 TCP 模式：
+
+```json
+{
+  "ConfigVersion": 1,
+  "Source": "Bridge",
+  "Bridge": {
+    "Transport": "Tcp"
+  }
+}
+```
+
+`Tcp` 模式下 `Bridge.IP` 默认为 `127.0.0.1`、`Bridge.Port` 默认为 `19030`。物理拔插 USB 线后若转发规则失效，重新执行一次 `adb -d forward tcp:19030 tcp:19030` 即可。
+
+### 3. 仅 PICO 眼动追踪（例如 PICO 眼追 + Cymple 嘴捕混搭）
 
 ```json
 {
@@ -49,7 +65,7 @@
 
 使用 `BridgeSplit` 时，模块只向头显订阅眼动通道，头显会同步停发嘴部数据；眨眼与眼周表情仍包含在眼动订阅内，闭眼追踪不受影响。
 
-### 3. 数据超时后恢复中性姿态
+### 4. 数据超时后恢复中性姿态
 
 ```json
 {
@@ -75,7 +91,9 @@
   "DisableEyeTracking": false,
   "DisableFaceTracking": false,
   "Bridge": {
+    "Transport": "Udp",
     "IP": null,
+    "Port": null,
     "ListenAddress": "0.0.0.0",
     "Protocol": null,
     "ReconnectMs": 2000,
@@ -195,15 +213,19 @@
 
 ## `Bridge`
 
-处理固定 UDP 端口 `9030` 上的 PicoFacialBridge（`BridgeSplit`）与 PicoFacialDataDaemon（`DaemonLegacy536`）。
+处理局域网 UDP（默认端口 `9030`）或回环 TCP（默认 `127.0.0.1:19030`，如配合 `adb forward`）上的 PicoFacialBridge（`BridgeSplit`），以及 UDP 上的 PicoFacialDataDaemon（`DaemonLegacy536`）。
 
 | 字段 | 类型 | 默认值 | 取值与回退 | 说明 |
 |---|---|---|---|---|
-| `IP` | 字符串或 `null` | `null` | 单播 IPv4 字面量（不能为 `0.0.0.0`）；非法 → `null` | 头显 IP 地址；为 `null` 时启用局域网组播发现 |
-| `ListenAddress` | 字符串 | `"0.0.0.0"` | 非组播、非广播 IPv4；非法 → `"0.0.0.0"` | 本地绑定的网卡地址 |
-| `Protocol` | 字符串枚举或 `null` | `null` | `"BridgeSplit"`、`"DaemonLegacy536"` 或 `null`；非法 → `null` | 固定协议；`null` 表示由首个有效包自动识别 |
-| `ReconnectMs` | 整数 | `2000` | `100–60000`；越界 → `2000` | 未连接时的发现重发间隔（ms），同时也是发现应答有效窗口（最短 1 秒） |
-| `ControlTimeoutMs` | 整数 | `30000` | `1000–120000`；越界 → `30000` | 无任何控制包和数据包的超时（ms），超时后放弃当前对端并重新发现 |
+| `Transport` | 字符串枚举 | `"Udp"` | `"Udp"`、`"Tcp"`；非法 → `"Udp"` | 选择局域网 UDP 数据报或带长度前缀的 TCP 流（`[uint16 LE len][payload]`，仅 `BridgeSplit`） |
+| `IP` | 字符串或 `null` | `null` | 单播 IPv4 字面量（不能为 `0.0.0.0`）；非法 → `null` | 目标 Bridge IP；`Udp` 模式下为 `null` 时启用局域网组播发现，`Tcp` 模式下为 `null` 时默认连接 `127.0.0.1` |
+| `Port` | 整数或 `null` | `null` | `1–65535` 或 `null`；越界 → `9030`（`Udp`）/ `19030`（`Tcp`） | 可选端口覆盖；为 `null` 时 `Udp` 默认 `9030`、`Tcp` 默认 `19030` |
+| `ListenAddress` | 字符串 | `"0.0.0.0"` | 非组播、非广播 IPv4；非法 → `"0.0.0.0"` | 本地绑定的网卡地址（仅 `Udp` 模式生效，`Tcp` 模式不使用） |
+| `Protocol` | 字符串枚举或 `null` | `null` | `"BridgeSplit"`、`"DaemonLegacy536"`（仅 `Udp`）或 `null`；非法 → `null` | 固定协议；`null` 表示由首个有效包自动识别（`Tcp` 模式仅支持 `BridgeSplit`） |
+| `ReconnectMs` | 整数 | `2000` | `100–60000`；越界 → `2000` | 未连接时的发现或 TCP 重连间隔（ms），以及 UDP 发现应答有效窗口（最短 1 秒） |
+| `ControlTimeoutMs` | 整数 | `30000` | `1000–120000`；越界 → `30000` | 无任何控制包和数据包的超时（ms），超时后放弃当前对端并重连 |
+
+- **TCP 模式（`Transport: "Tcp"`）：** 作为纯 TCP 客户端连接 `<Bridge.IP ?? 127.0.0.1>:<Bridge.Port ?? 19030>`（开启 `TCP_NODELAY`），使用两字节无符号小端长度前缀（`1–4096` 字节）收发与 UDP 完全一致的 `BridgeSplit` 控制与追踪报文，退出时发送 `STOP` 并优雅半关闭写端。模块本身不包含任何 ADB 或 USB 设备代码；若头显 Bridge 尚未启动导致 `adb forward` 立即断开连接，模块会按 `ReconnectMs` 周期静默重试。
 
 - **自动发现（`IP: null`）：** 通过所有已启用、支持组播的以太网和 Wi-Fi 网卡向 `239.255.255.250:9030` 发送 `DISCOVER_DAEMON`，自动跳过名称含 `virtual`、`vpn`、`tunnel`、`wireguard`、`zerotier`、`tailscale`、`tap-`、`hyper-v`、`vmware`、`virtualbox` 的网卡；只接受与这些网卡同子网的应答（排除本机地址）。
 - **指定 IP（填写 `IP`）：** 发现请求改为直接单播到该地址，只接受来自该地址 `9030` 端口的数据，不再做子网检查。

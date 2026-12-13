@@ -4,6 +4,7 @@ using System.Numerics;
 namespace UnifiedPicoModule.Core;
 
 public enum SourceKind { Bridge, Streaming }
+public enum BridgeTransport { Udp, Tcp }
 public enum InputProtocol { BridgeSplit, DaemonLegacy536, StreamingHeader16, StreamingBodyOnly }
 public enum ConnectionState { Searching, Connected, MissingFrames, Stopped, Faulted }
 public enum SourceSelection { Auto, Bridge, Streaming }
@@ -122,6 +123,10 @@ public interface ITrackingSource : IDisposable
 {
     SourceSnapshot Snapshot { get; }
     void Start(CancellationToken cancellationToken);
+}
+public interface IBridgeTrackingSource : ITrackingSource
+{
+    void SetExternalMouthActive(bool active);
 }
 
 public sealed class ExpressionFrame

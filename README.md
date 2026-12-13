@@ -61,7 +61,7 @@ flowchart LR
 
 | Sender | UDP Port | Eye Tracking | Face Tracking | Notes |
 |---|---|---|---|---|
-| **[PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge)** *(Recommended)* | `9030` | Gaze & eyelids from expressions; measured pupil from `E` packets | Supported | Supports channel subscription and independent per-eye `X` packets |
+| **[PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge)** *(Recommended)* | UDP `9030` or TCP `19030` | Gaze & eyelids from expressions; measured pupil from `E` packets | Supported | Supports channel subscription, independent per-eye `X` packets, and loopback TCP (`adb forward`) |
 | **PICO Connect** (legacy FT protocol) | `29765` | Gaze & eyelids from expressions | Supported | Runs on the same PC (`StreamingHeader16`) |
 | **Streaming Assistant** / headerless stream | `29763` | Gaze & eyelids from expressions | Supported | Exact 892-byte UDP payload (`StreamingBodyOnly`) |
 | **PicoFacialDataDaemon** (legacy 536-byte) | `9030` | Gaze & eyelids from expressions; measured pupil when valid | Supported | No remote channel subscription (`DaemonLegacy536`) |
@@ -129,7 +129,8 @@ Most users only ever touch these settings:
 
 | Field | Default | When to Change It |
 |---|---|---|
-| `Bridge.IP` | `null` | Set to your headset's IPv4 address (shown in PicoFacialBridge) if auto-discovery fails, you use VPN/virtual adapters, or multiple headsets share the LAN |
+| `Bridge.Transport` / `Bridge.Port` | `"Udp"` / `null` | Set `"Transport": "Tcp"` for loopback TCP over `adb -d forward tcp:19030 tcp:19030` (defaults to `127.0.0.1:19030`; `Port` overrides `9030`/`19030` when needed) |
+| `Bridge.IP` | `null` | Set to your headset's IPv4 address (shown in PicoFacialBridge) if UDP auto-discovery fails, you use VPN/virtual adapters, or multiple headsets share the LAN; in TCP mode defaults to `127.0.0.1` |
 | `Source` | `"Auto"` | Set to `"Bridge"` or `"Streaming"` to lock one source and skip opening the other ports |
 | `DisableEyeTracking` / `DisableFaceTracking` | `false` | Disable one side (e.g., set `DisableFaceTracking: true` when mixing PICO eye tracking with Cymple mouth tracking). With Bridge, the headset stops sending the disabled channel |
 | `Tongue.Enabled` / `Tongue.Port` | `true` / `45682` | Receive PC Studio extended whole-mouth (`MFR1`) or compatible tongue (`TJR1`/`TJR2`) results on IPv4 loopback when this module owns face output |

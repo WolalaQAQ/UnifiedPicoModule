@@ -2,6 +2,22 @@
 
 [English](CHANGELOG.md) | 简体中文
 
+## [0.6.0] - 2026-12-14
+
+### 新增
+- **新增 `PicoFacialBridge` 纯 TCP 传输模式（`Bridge.Transport: "Tcp"`）**：新增带长度前缀的 TCP 客户端（`BridgeTcpSource`），默认连接 `127.0.0.1:19030`（可通过 `Bridge.IP` 与可选 `Bridge.Port` 覆盖），配合 **`PicoFacialBridge v0.9.0+`** 与 `adb -d forward tcp:19030 tcp:19030` 使用。在校园网 AP 隔离等局域网不可互通场景下，仅靠普通 USB 数据线即可传输眼面捕，无需中继 `.exe` 或 USB 网络共享。
+- **TCP 路径完整对齐 `BridgeSplit` 能力**：支持跨拆包与粘包的 `[2 字节小端无符号长度][原始报文]`（1–4096 字节）增量解析、`PXR_MODE` 能力协商、`E` / `A` / `F` / `X` v1/v2 解码、`MARCO\0` / `POLO` 心跳、`SetExternalMouthActive` 外部/整嘴面捕动态让路（保持眼动不中断）、头显 Bridge 未启动时 `adb forward` 秒断按 `ReconnectMs` 节流重试，以及退出时发送 `STOP` 并优雅半关闭写端。
+- **新增 TCP 传输自动化测试套件**：新增 `tools/BridgeTcpTests` 与 `tools/test-bridge-tcp.ps1`（覆盖配置校验、拆包粘包、外部面捕重协商、瞬断重试、非法长度断开恢复与异常断连重连），并已接入发布工作流。
+
+### 设计理由
+- 将传输无关的快照发布、去重时钟、诊断统计与生命周期管理提取至 `TrackingSourceBase`，使 `BridgeUdpSource`、`StreamingUdpSource` 与 `BridgeTcpSource` 共享完全一致的解码与超时语义，同时让 `UnifiedPicoModule` 严格保持纯网络接收器定位，不引入任何 ADB 或 USB 设备管理代码。
+- 默认保持 `Bridge.Transport: "Udp"`、`Bridge.Port: null`，完全向下兼容现有 `v0.5.0` 配置文件与局域网自动发现流程。
+
+### 注意事项
+- 同一份 DLL 继续兼容 **VRCFaceTracking 5.4.5** 与 **VRCFT 6.0.0.0**。
+- TCP 模式仅支持 `BridgeSplit`（不支持 `DaemonLegacy536`），需配合 **`PicoFacialBridge v0.9.0+`**。物理拔插 USB 线后若端口转发规则消失，重新执行一次 `adb -d forward tcp:19030 tcp:19030` 即可，模块会自动重连且无需重启 VRCFT。
+- 已通过 `BridgeTcpTests`（7/7）、`TongueTests`（47/47）、VRCFT 5.4.5（19/19）与 VRCFT 6.0.0.0（30/30）兼容检查、与 `PicoFacialBridge` Java `LoopbackTcp` 实时跨语言互通测试，以及由 [@Enderingit](https://github.com/Enderingit) 在 PICO 4 Pro（PICO OS 5.13.7.S、`PicoET-Enhance 2.9.0`、`PICO 互联 10.6.6` 有线串流、Steam VRCFT、VRChat）上完成的短时端到端实测（`X` v2 约 90 Hz、`drops=0`，含拔插恢复）。数小时级长时稳定性尚未实测。
+
 ## [0.5.0] - 2026-12-06
 
 ### 新增

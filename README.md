@@ -10,7 +10,7 @@
   <p>One VRCFaceTracking module for all PICO eye and face tracking senders.</p>
 
   <p>
-    <a href="https://github.com/WolalaQAQ/UnifiedPicoModule/releases"><img src="https://img.shields.io/badge/release-v0.5.0-blue?style=flat-square" alt="Release v0.5.0"></a>
+    <a href="https://github.com/WolalaQAQ/UnifiedPicoModule/releases"><img src="https://img.shields.io/badge/release-v0.6.0-blue?style=flat-square" alt="Release v0.6.0"></a>
     <img src="https://img.shields.io/badge/VRCFT-5.4.5%20%7C%206.0-green?style=flat-square" alt="VRCFT 5.4.5 | 6.0">
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=flat-square" alt="Windows 10/11">
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT License"></a>
@@ -35,7 +35,7 @@
 
 PICO headsets can send eye and face tracking data through PicoFacialBridge, PICO Connect, Streaming Assistant, or the older PicoFacialDataDaemon. Each sender uses a different UDP port and packet format. UnifiedPicoModule receives all of them, automatically selects the active source, and outputs a single tracking stream to VRCFaceTracking (VRCFT)—so you only need one module installed.
 
-A single DLL (`v0.5.0`, built against the pinned VRCFT 5.4.5 SDK on `.NET 10`) works on both **VRCFaceTracking 5.4.5** and **VRCFT 6**.
+A single DLL (`v0.6.0`, built against the pinned VRCFT 5.4.5 SDK on `.NET 10`) works on both **VRCFaceTracking 5.4.5** and **VRCFT 6**.
 
 ## Supported Senders
 
@@ -71,6 +71,7 @@ flowchart LR
 - **Standard mode:** PicoFacialBridge `0.3.0+` (no headset enhancement module required).
 - **Independent per-eye expressions (`X` v1):** PicoFacialBridge `0.4.0+` + [PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance) `2.2.0+`.
 - **High-rate independent clocks (`X` v2, separate left-eye / right-eye / mouth clocks):** PicoFacialBridge `0.5.0+` + PicoET-Enhance `2.3.0+`.
+- **USB loopback TCP (`adb forward`):** PicoFacialBridge `0.9.0+` (`Bridge.Transport: "Tcp"`, default `127.0.0.1:19030`).
 - **PC extended whole-mouth & tongue tracking (`MFR1`, Experimental):** [PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance) `2.9.0+` PC Studio over IPv4 loopback UDP `127.0.0.1:45682` (`Tongue.Enabled`, default `true`). When PC Studio actively streams all 33 native mouth channels, this module automatically pauses Bridge face demand while keeping 90 Hz eye tracking uninterrupted; partial-channel streams keep Bridge face active underneath. See [TONGUE.md](TONGUE.md).
 
 > [!NOTE]
@@ -271,6 +272,7 @@ This module is an independent implementation built from the public protocol docu
 - **pikepikeid:** [VRCFTPicoModule](https://github.com/pikepikeid/VRCFTPicoModule) (design reference for most post-processing rules)
 - **benaclejames** and the [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking) contributors
 - **crx:** [Pico Wiki](https://pico.crx.moe/)
+- **[Enderingit](https://github.com/Enderingit):** Contributed the headset-side USB loopback TCP transport ([PicoFacialBridge #4](https://github.com/WolalaQAQ/PicoFacialBridge/pull/4)) and completed live PICO 4 Pro / PICO Connect USB / VRChat end-to-end verification
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for exact versions and license boundaries.
 

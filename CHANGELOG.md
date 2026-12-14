@@ -2,6 +2,22 @@
 
 English | [简体中文](CHANGELOG_zh.md)
 
+## [0.6.0] - 2026-12-14
+
+### Features
+- **Pure TCP transport for `PicoFacialBridge` (`Bridge.Transport: "Tcp"`)**: Added a framed TCP client (`BridgeTcpSource`) targeting `127.0.0.1:19030` by default (configurable via `Bridge.IP` and optional `Bridge.Port`) to pair with **`PicoFacialBridge v0.9.0+`** over `adb -d forward tcp:19030 tcp:19030`. Enables eye and face tracking over an ordinary USB data cable on isolated LANs (such as campus Wi-Fi with AP isolation) without a relay executable or USB tethering.
+- **Full `BridgeSplit` parity over TCP**: Supports incremental `[uint16 LE len][payload]` (1–4096 bytes) reassembly across fragmented and coalesced TCP reads, `PXR_MODE` capability negotiation, `E` / `A` / `F` / `X` v1/v2 decoding, `MARCO\0` / `POLO` heartbeats, live `SetExternalMouthActive` face-channel handover (for `MFR1` / external mouth trackers without dropping eyes), immediate-EOF reconnect pacing on `ReconnectMs` when `adb forward` closes before Bridge starts, and graceful `STOP` + FIN on teardown.
+- **Automated TCP transport test suite**: Added `tools/BridgeTcpTests` and `tools/test-bridge-tcp.ps1` covering configuration validation, fragmented/coalesced framing, external-mouth renegotiation, immediate-EOF retries, invalid length disconnects, and abrupt drop recovery, wired into the release workflow.
+
+### Design Rationale
+- Extracted the transport-agnostic snapshot, deduplication, diagnostics, and lifecycle logic into `TrackingSourceBase`, allowing `BridgeUdpSource`, `StreamingUdpSource`, and `BridgeTcpSource` to share identical decoding and stale-handling semantics while keeping `UnifiedPicoModule` strictly a network receiver with zero ADB or USB device code.
+- Keeping `Bridge.Transport` defaulted to `"Udp"` and `Bridge.Port` defaulted to `null` preserves 100% compatibility with existing `v0.5.0` configs and LAN discovery workflows.
+
+### Notes & Caveats
+- Single DLL remains compatible with both **VRCFaceTracking 5.4.5** and **VRCFT 6.0.0.0**.
+- TCP mode supports `BridgeSplit` only (`DaemonLegacy536` is rejected/reset on TCP) and pairs with **`PicoFacialBridge v0.9.0+`**. After physically unplugging and replugging the USB cable, re-run `adb -d forward tcp:19030 tcp:19030` if the forward rule disappears; `UnifiedPicoModule` reconnects automatically without restarting VRCFT.
+- Verified with `BridgeTcpTests` (7/7), `TongueTests` (47/47), VRCFT 5.4.5 (19/19) and VRCFT 6.0.0.0 (30/30) compatibility checks, live loopback interop against `PicoFacialBridge`'s Java `LoopbackTcp`, and real-headset end-to-end testing by [@Enderingit](https://github.com/Enderingit) on PICO 4 Pro (PICO OS 5.13.7.S, `PicoET-Enhance 2.9.0`, `PICO Connect 10.6.6` wired USB, Steam VRCFT, VRChat: ~90 Hz `X` v2, `drops=0`, including unplug/replug recovery). Long-duration multi-hour stability has not yet been tested.
+
 ## [0.5.0] - 2026-12-06
 
 ### Features

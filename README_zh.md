@@ -10,7 +10,7 @@
   <p>面向 VRCFaceTracking 的统一 PICO 眼动与面部追踪模块，一个 DLL 接入全部常见发送端。</p>
 
   <p>
-    <a href="https://github.com/WolalaQAQ/UnifiedPicoModule/releases"><img src="https://img.shields.io/badge/release-v0.5.0-blue?style=flat-square" alt="Release v0.5.0"></a>
+    <a href="https://github.com/WolalaQAQ/UnifiedPicoModule/releases"><img src="https://img.shields.io/badge/release-v0.6.0-blue?style=flat-square" alt="Release v0.6.0"></a>
     <img src="https://img.shields.io/badge/VRCFT-5.4.5%20%7C%206.0-green?style=flat-square" alt="VRCFT 5.4.5 | 6.0">
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=flat-square" alt="Windows 10/11">
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT License"></a>
@@ -35,7 +35,7 @@
 
 PICO 头显的眼动与面捕数据可以来自 PicoFacialBridge、PICO Connect、Streaming Assistant 或早期 PicoFacialDataDaemon，各自使用不同的 UDP 端口与数据格式。UnifiedPicoModule 兼容上述全部发送端，自动选择当前可用的来源，再通过单一通道输出到 VRCFaceTracking（VRCFT），不需要按发送端反复切换模块。
 
-当前版本为 `v0.5.0`（基于固定的 VRCFT 5.4.5 SDK 与 `.NET 10` 构建），同一份 DLL 同时支持 **VRCFaceTracking 5.4.5** 与 **VRCFT 6**。
+当前版本为 `v0.6.0`（基于固定的 VRCFT 5.4.5 SDK 与 `.NET 10` 构建），同一份 DLL 同时支持 **VRCFaceTracking 5.4.5** 与 **VRCFT 6**。
 
 ## 支持的发送端
 
@@ -71,6 +71,7 @@ flowchart LR
 - **普通模式：** PicoFacialBridge `0.3.0+`（无需安装头显端增强模块）。
 - **逐眼独立表情（`X` v1）：** PicoFacialBridge `0.4.0+` 搭配 [PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance) `2.2.0+`。
 - **高频独立时钟（`X` v2，左眼 / 右眼 / 嘴各自计时）：** PicoFacialBridge `0.5.0+` 搭配 PicoET-Enhance `2.3.0+`。
+- **USB 回环 TCP（`adb forward`）：** PicoFacialBridge `0.9.0+`（`Bridge.Transport: "Tcp"`，默认 `127.0.0.1:19030`）。
 - **PC 端嘴部扩展与舌部追踪（`MFR1`，实验功能）：** 搭配 [PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance) `2.9.0+` PC Studio，通过本机 IPv4 环回 UDP `127.0.0.1:45682`（`Tongue.Enabled`，默认 `true`）接收 50 通道整嘴与舌部结果。覆盖全部 33 个原厂嘴部通道时自动暂停 Bridge 原生面部订阅、保持 90 Hz 眼动不断流；仅部分通道时保留 Bridge 原厂下巴与嘴唇驱动。详见 [TONGUE_zh.md](TONGUE_zh.md)。
 
 > [!NOTE]
@@ -271,6 +272,7 @@ git -C .sdk/source/VRCFaceTracking switch --detach 7add14873e398c4095d06913cdeee
 - **pikepikeid：** [VRCFTPicoModule](https://github.com/pikepikeid/VRCFTPicoModule)（多数后处理规则的设计参考）
 - **benaclejames** 及 [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking) 贡献者
 - **crx：** [Pico Wiki](https://pico.crx.moe/)
+- **[Enderingit](https://github.com/Enderingit)：** 贡献头显端 USB 回环 TCP 传输（[PicoFacialBridge #4](https://github.com/WolalaQAQ/PicoFacialBridge/pull/4)）并完成 PICO 4 Pro、PICO 互联有线串流与 VRChat 端到端实测
 
 各参考来源的具体版本与许可边界见 [THIRD_PARTY_NOTICES_zh.md](THIRD_PARTY_NOTICES_zh.md)。
 
